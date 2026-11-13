@@ -22,7 +22,6 @@
 /eslint.config.mjs
 /krankerl.toml
 /l10n/.gitkeep
-/Makefile
 /node_modules
 /psalm.xml
 /README.md
