@@ -12,6 +12,7 @@ namespace OCA\AppAPI\Controller;
 use OCA\AppAPI\AppInfo\Application;
 use OCA\AppAPI\Attribute\AppAPIAuth;
 use OCA\AppAPI\Attribute\MaintenanceModeAvailable;
+use OCA\AppAPI\AuditLog\AuditLogger;
 use OCA\AppAPI\Service\AppAPIService;
 use OCA\AppAPI\Service\ExAppService;
 use OCP\AppFramework\Http;
@@ -37,6 +38,7 @@ class OCSApiController extends OCSController {
 		private IConfig $config,
 		private readonly ExAppService $exAppService,
 		private readonly IURLGenerator $urlGenerator,
+		private readonly AuditLogger $auditLogger,
 	) {
 		parent::__construct(Application::APP_ID, $request);
 
@@ -69,6 +71,32 @@ class OCSApiController extends OCSController {
 			$this->logger->error('Invalid log level');
 			throw new OCSBadRequestException('Invalid log level');
 		}
+	}
+
+	/**
+	 * Write an entry to the admin audit log on behalf of an ExApp
+	 *
+	 * The message is written after `ExApp <appId>: ` and the entry carries the ID of the ExApp as the `appId` parameter.
+	 *
+	 * @param string $operation Stable identifier of the action of at most 128 characters in the form `<appId>.entity.action`, starting with the ID of the ExApp, with an entity and an action of lowercase letters, digits and `_` that start with a letter, e.g. `my_app.item.created`
+	 * @param string $message Non-empty message of at most 4096 characters, also after its placeholders are filled. A `{name}` of ASCII letters, digits, `_`, `.` and `-` is replaced by the value of the parameter `name`, or by the ID of the ExApp for `{appId}`, and is an error without such a parameter. Other braces are written as parentheses
+	 * @param array<string, string|int|float|bool|null> $parameters At most 32 values for the placeholders of the message and more context, with names of at most 128 characters and strings of at most 4096 characters. Values other than strings are written to the message as JSON. The name `appId` is reserved for the ID of the ExApp
+	 *
+	 * @return DataResponse<Http::STATUS_OK, list<empty>, array{}>
+	 * @throws OCSBadRequestException Invalid operation, parameters or message
+	 *
+	 * 200: Entry passed to the audit log
+	 */
+	#[AppAPIAuth]
+	#[PublicPage]
+	#[NoCSRFRequired]
+	public function auditLog(string $operation, string $message, array $parameters = []): DataResponse {
+		try {
+			$this->auditLogger->logForExApp($this->request->getHeader('ex-app-id'), $operation, $message, $parameters);
+		} catch (\InvalidArgumentException $e) {
+			throw new OCSBadRequestException($e->getMessage());
+		}
+		return new DataResponse();
 	}
 
 	/**
