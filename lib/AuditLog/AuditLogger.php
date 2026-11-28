@@ -34,9 +34,9 @@ class AuditLogger {
 	 * Writes an entry on behalf of an ExApp, whose ID is added as the `appId` parameter
 	 *
 	 * @param string $operation operation in the form `<appId>.entity.action`, the first part being the ID of the ExApp
-	 * @param string $message message with a `%s` placeholder for each of the first parameters
+	 * @param string $message message with a `%s` placeholder for each of the first parameters; `%%` writes a `%`, other directives are rejected
 	 * @param array<string, scalar|null> $parameters named values for the placeholders of $message, in order, optionally followed by more context
-	 * @throws InvalidArgumentException if the app ID is empty, the operation does not start with the app ID or is not in the form `<appId>.entity.action`, a parameter is not a scalar or null, or the message does not fit the parameters
+	 * @throws InvalidArgumentException if the app ID is empty, the operation does not start with the app ID or is not in the form `<appId>.entity.action`, a parameter is not a scalar or null, or the message has a directive other than `%s` and `%%` or does not fit the parameters
 	 */
 	public function logForExApp(string $appId, string $operation, string $message, array $parameters = []): void {
 		if ($appId === '') {
@@ -53,22 +53,28 @@ class AuditLogger {
 				throw new InvalidArgumentException('Parameters must be named and be scalars or null');
 			}
 		}
+		// Directives like `%c` or `%1073741824s` would write braces past the escaping or exhaust the memory
+		if (preg_match('/%(?!s)/', str_replace('%%', '', $message))) {
+			throw new InvalidArgumentException('Message must only contain %s and %% directives');
+		}
 		$parameters['appId'] = $appId;
 		try {
-			$this->dispatch($operation, self::escape($message), $parameters);
+			$this->dispatch($operation, $message, $parameters);
 		} catch (\ValueError $e) {
 			throw new InvalidArgumentException('Message does not fit the parameters: ' . $e->getMessage(), 0, $e);
 		}
 	}
 
 	private function dispatch(string $operation, string $message, array $parameters): void {
-		// The logger replaces `{placeholders}` in the message and admin_audit formats it again, so values are escaped here
-		$values = array_map(static fn (mixed $value): mixed => is_string($value) ? self::escape($value) : $value, array_values($parameters));
-		$message = str_replace('%', '%%', vsprintf($message, $values));
+		$message = self::escape(vsprintf($message, array_values($parameters)));
 		$this->eventDispatcher->dispatchTyped(new CriticalActionPerformedEvent($message, $parameters, false, $operation));
 	}
 
+	/**
+	 * The logger replaces `{placeholders}` in the message, so braces become parentheses, and admin_audit
+	 * formats the message again, so values are escaped here
+	 */
 	private static function escape(string $value): string {
-		return strtr($value, ['{' => '(', '}' => ')']);
+		return strtr($value, ['{' => '(', '}' => ')', '%' => '%%']);
 	}
 }

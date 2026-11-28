@@ -61,6 +61,18 @@ class AuditLoggerTest extends TestCase {
 		(new AuditLogger($eventDispatcher))->logForExApp('test_app', 'test_app.item.created', 'Item %s was created by %s', ['item' => '{x}', 'user' => '100%s']);
 	}
 
+	public function testLogForExAppKeepsTheMessageFromAddingPlaceholders(): void {
+		$eventDispatcher = $this->createMock(IEventDispatcher::class);
+		$eventDispatcher->expects(self::once())
+			->method('dispatchTyped')
+			->with(self::callback(static function (CriticalActionPerformedEvent $event): bool {
+				self::assertSame('(appId) is 100%% (params)', $event->getLogMessage());
+				return true;
+			}));
+
+		(new AuditLogger($eventDispatcher))->logForExApp('test_app', 'test_app.item.created', '{appId} is 100%% %s', ['item' => '{params}']);
+	}
+
 	public static function dataInvalidExAppEntries(): array {
 		return [
 			'empty app ID' => ['', 'test_app.item.created', 'Created', []],
@@ -71,6 +83,11 @@ class AuditLoggerTest extends TestCase {
 			'nested parameter' => ['test_app', 'test_app.item.created', 'Created %s', ['item' => ['a']]],
 			'unnamed parameter' => ['test_app', 'test_app.item.created', 'Created %s', ['a']],
 			'too many placeholders' => ['test_app', 'test_app.item.created', 'Created %s by %s at %s', ['item' => 'a']],
+			'character directive' => ['test_app', 'test_app.item.created', '%cparams%c', ['open' => 123, 'close' => 125]],
+			'width' => ['test_app', 'test_app.item.created', '%1073741824s', ['item' => 'a']],
+			'padding character' => ['test_app', 'test_app.item.created', "%'{5s", ['item' => 'a']],
+			'numbered argument' => ['test_app', 'test_app.item.created', '%1$s', ['item' => 'a']],
+			'trailing percent' => ['test_app', 'test_app.item.created', 'Created %s 100%', ['item' => 'a']],
 		];
 	}
 
