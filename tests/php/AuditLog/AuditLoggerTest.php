@@ -83,6 +83,7 @@ class AuditLoggerTest extends TestCase {
 			'nested parameter' => ['test_app', 'test_app.item.created', 'Created %s', ['item' => ['a']]],
 			'unnamed parameter' => ['test_app', 'test_app.item.created', 'Created %s', ['a']],
 			'too many placeholders' => ['test_app', 'test_app.item.created', 'Created %s by %s at %s', ['item' => 'a']],
+			'one placeholder more than parameters' => ['test_app', 'test_app.item.created', 'Created %s by %s', ['item' => 'a']],
 			'character directive' => ['test_app', 'test_app.item.created', '%cparams%c', ['open' => 123, 'close' => 125]],
 			'width' => ['test_app', 'test_app.item.created', '%1073741824s', ['item' => 'a']],
 			'padding character' => ['test_app', 'test_app.item.created', "%'{5s", ['item' => 'a']],

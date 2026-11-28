@@ -36,7 +36,7 @@ class AuditLogger {
 	 * @param string $operation operation in the form `<appId>.entity.action`, the first part being the ID of the ExApp
 	 * @param string $message message with a `%s` placeholder for each of the first parameters; `%%` writes a `%`, other directives are rejected
 	 * @param array<string, scalar|null> $parameters named values for the placeholders of $message, in order, optionally followed by more context
-	 * @throws InvalidArgumentException if the app ID is empty, the operation does not start with the app ID or is not in the form `<appId>.entity.action`, a parameter is not a scalar or null, or the message has a directive other than `%s` and `%%` or does not fit the parameters
+	 * @throws InvalidArgumentException if the app ID is empty, the operation does not start with the app ID or is not in the form `<appId>.entity.action`, a parameter is not a scalar or null, or the message has a directive other than `%s` and `%%` or more placeholders than parameters
 	 */
 	public function logForExApp(string $appId, string $operation, string $message, array $parameters = []): void {
 		if ($appId === '') {
@@ -54,15 +54,16 @@ class AuditLogger {
 			}
 		}
 		// Directives like `%c` or `%1073741824s` would write braces past the escaping or exhaust the memory
-		if (preg_match('/%(?!s)/', str_replace('%%', '', $message))) {
+		$directives = str_replace('%%', '', $message);
+		if (preg_match('/%(?!s)/', $directives)) {
 			throw new InvalidArgumentException('Message must only contain %s and %% directives');
 		}
-		$parameters['appId'] = $appId;
-		try {
-			$this->dispatch($operation, $message, $parameters);
-		} catch (\ValueError $e) {
-			throw new InvalidArgumentException('Message does not fit the parameters: ' . $e->getMessage(), 0, $e);
+		// Counted before appId is added, which would otherwise fill a missing placeholder
+		if (substr_count($directives, '%s') > count($parameters)) {
+			throw new InvalidArgumentException('Message has more placeholders than parameters');
 		}
+		$parameters['appId'] = $appId;
+		$this->dispatch($operation, $message, $parameters);
 	}
 
 	private function dispatch(string $operation, string $message, array $parameters): void {
