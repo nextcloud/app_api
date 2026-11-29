@@ -64,6 +64,7 @@ OC.L10N.register(
     "Protocol" : "Protocol",
     "Host" : "Host",
     "ExApp direct communication (FRP disabled)" : "ExApp directie communicatie (FRP uitgeschakeld)",
+    "Deploy options" : "Deploy options",
     "Docker network" : "Docker netwerk",
     "Nextcloud URL" : "Nextcloud URL",
     "HaProxy password" : "HaProxy wachtwoord",
