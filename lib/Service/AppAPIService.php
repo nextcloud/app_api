@@ -669,7 +669,7 @@ class AppAPIService {
 			$heartbeat = $this->requestToExApp($exApp, '/heartbeat', null, 'GET', options: ['timeout' => 10]);
 			if (!$heartbeat instanceof IResponse || $heartbeat->getStatusCode() !== 200
 				|| (json_decode((string)$heartbeat->getBody(), true)['status'] ?? null) !== 'ok') {
-				$error = sprintf('The ExApp does not answer the heartbeat, and its daemon uses Docker Socket Proxy, which is no longer supported. Start container %s by hand, or uninstall the ExApp keeping its data and install it on a HaRP daemon on the same Docker host.', $this->dockerActions->buildExAppContainerName($exApp->getAppid()));
+				$error = sprintf('The ExApp does not answer the heartbeat, and its daemon uses Docker Socket Proxy, which is no longer supported. Start container %s by hand, or uninstall the ExApp keeping its data and install it on a HaRP daemon on the same Docker host, as described in %s', $this->dockerActions->buildExAppContainerName($exApp->getAppid()), DockerActions::DOCKER_SOCKET_PROXY_MIGRATION_URL);
 				$this->logger->error(sprintf('ExApp %s: %s', $exApp->getAppid(), $error));
 				$this->revertEnable($exApp, $wasEnabled);
 				$this->exAppService->setStatusError($exApp, $error);
@@ -858,7 +858,7 @@ class AppAPIService {
 			foreach ($targetDaemonExApps as $exApp) {
 				$this->disableExApp($exApp);
 				if (DockerActions::isDockerSocketProxy($daemonConfig)) {
-					$this->logger->warning(sprintf('Daemon "%s" uses Docker Socket Proxy, which is no longer supported, so container %s and its data volume are kept. Install the ExApp on a HaRP daemon on the same Docker host to reuse the data, or remove the container by hand.', $daemonConfig->getName(), $this->dockerActions->buildExAppContainerName($exApp->getAppid())));
+					$this->logger->warning(sprintf(DockerActions::DOCKER_SOCKET_PROXY_KEPT_WARNING, $daemonConfig->getName(), $this->dockerActions->buildExAppContainerName($exApp->getAppid())));
 				} elseif ($daemonConfig->getAcceptsDeployId() === $this->dockerActions->getAcceptsDeployId()) {
 					$this->dockerActions->initGuzzleClient($daemonConfig);
 					if ($this->dockerActions->removeExApp($this->dockerActions->buildDockerUrl($daemonConfig), $exApp->getAppid(), true) === '') {

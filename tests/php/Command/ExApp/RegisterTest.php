@@ -51,4 +51,46 @@ class RegisterTest extends TestCase {
 		self::assertSame(2, $commandTester->execute(['appid' => 'test_app', 'daemon-config-name' => 'dsp_daemon']));
 		self::assertStringContainsString('Daemon config dsp_daemon: ' . DockerActions::DOCKER_SOCKET_PROXY_ERROR, $commandTester->getDisplay());
 	}
+
+	public function testRefusesAnAppInfoDaemonThatDiffersFromTheCommandDaemon(): void {
+		$daemonConfigService = $this->createMock(DaemonConfigService::class);
+		$daemonConfigService->expects(self::never())->method('getDaemonConfigByName');
+		$exAppService = $this->createMock(ExAppService::class);
+		$exAppService->method('getAppInfo')->willReturn(['id' => 'test_app', 'daemon_config_name' => 'dsp_daemon']);
+		$exAppService->expects(self::never())->method('registerExApp');
+
+		$commandTester = new CommandTester($this->createCommand($daemonConfigService, $exAppService));
+
+		self::assertSame(2, $commandTester->execute(['appid' => 'test_app', 'daemon-config-name' => 'harp_proxy']));
+		self::assertStringContainsString('ExApp test_app: the app info names daemon config dsp_daemon, but the command names harp_proxy.', $commandTester->getDisplay());
+	}
+
+	public function testUsesTheAppInfoDaemonWhenTheCommandNamesNone(): void {
+		$daemonConfigService = $this->createMock(DaemonConfigService::class);
+		$daemonConfigService->expects(self::once())->method('getDaemonConfigByName')->with('dsp_daemon')
+			->willReturn(new DaemonConfig(['name' => 'dsp_daemon', 'accepts_deploy_id' => 'docker-install', 'deploy_config' => []]));
+		$exAppService = $this->createMock(ExAppService::class);
+		$exAppService->method('getAppInfo')->willReturn(['id' => 'test_app', 'daemon_config_name' => 'dsp_daemon']);
+		$exAppService->expects(self::never())->method('registerExApp');
+
+		$commandTester = new CommandTester($this->createCommand($daemonConfigService, $exAppService));
+
+		self::assertSame(2, $commandTester->execute(['appid' => 'test_app']));
+		self::assertStringContainsString('Daemon config dsp_daemon: ' . DockerActions::DOCKER_SOCKET_PROXY_ERROR, $commandTester->getDisplay());
+	}
+
+	private function createCommand(DaemonConfigService $daemonConfigService, ExAppService $exAppService): Register {
+		return new Register(
+			$this->createMock(AppAPIService::class),
+			$daemonConfigService,
+			$this->createMock(DockerActions::class),
+			$this->createMock(ManualActions::class),
+			$this->createMock(KubernetesActions::class),
+			$this->createMock(IAppConfig::class),
+			$exAppService,
+			$this->createMock(ISecureRandom::class),
+			$this->createMock(LoggerInterface::class),
+			$this->createMock(ExAppArchiveFetcher::class),
+		);
+	}
 }

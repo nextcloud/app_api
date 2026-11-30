@@ -137,9 +137,9 @@ class Update extends Command {
 		}
 
 		if (DockerActions::isDockerSocketProxy($daemonConfig)) {
-			$this->logger->error(sprintf('Daemon config %s: %s', $daemonConfig->getName(), DockerActions::DOCKER_SOCKET_PROXY_EXAPP_ERROR));
+			$this->logger->error(sprintf('ExApp %s on daemon config %s: %s', $appId, $daemonConfig->getName(), DockerActions::DOCKER_SOCKET_PROXY_EXAPP_ERROR));
 			if ($outputConsole) {
-				$output->writeln(sprintf('Daemon config %s: %s', $daemonConfig->getName(), DockerActions::DOCKER_SOCKET_PROXY_EXAPP_ERROR));
+				$output->writeln(sprintf('ExApp %s on daemon config %s: %s', $appId, $daemonConfig->getName(), DockerActions::DOCKER_SOCKET_PROXY_EXAPP_ERROR));
 			}
 			return 2;
 		}

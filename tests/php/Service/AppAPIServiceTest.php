@@ -412,7 +412,7 @@ class AppAPIServiceTest extends TestCase {
 		}
 		$this->exAppService->method('enableExAppInternal')->willReturn(true);
 		$this->exAppService->expects(self::once())->method('disableExAppInternal')->with($exApp)->willReturn(true);
-		$error = 'The ExApp does not answer the heartbeat, and its daemon uses Docker Socket Proxy, which is no longer supported. Start container nc_app_test_app by hand, or uninstall the ExApp keeping its data and install it on a HaRP daemon on the same Docker host.';
+		$error = 'The ExApp does not answer the heartbeat, and its daemon uses Docker Socket Proxy, which is no longer supported. Start container nc_app_test_app by hand, or uninstall the ExApp keeping its data and install it on a HaRP daemon on the same Docker host, as described in ' . DockerActions::DOCKER_SOCKET_PROXY_MIGRATION_URL;
 		$this->exAppService->expects(self::once())->method('setStatusError')->with($exApp, $error);
 		$this->logger->expects(self::once())->method('error')->with('ExApp test_app: ' . $error);
 		if ($wasEnabled) {
@@ -557,14 +557,16 @@ class AppAPIServiceTest extends TestCase {
 	public function testRemoveExAppsByDaemonConfigNameKeepsTheContainersOfADockerSocketProxyDaemon(): void {
 		$exApp = $this->createExApp();
 		$exApp->setAcceptsDeployId('docker-install');
-		$this->setupReachableManualExApp($exApp, '{}');
+		$daemonConfig = $this->dockerSocketProxyDaemon();
+		$this->setupReachableManualExApp($exApp, '{}', $daemonConfig);
 		$this->exAppService->method('getExAppsByDaemonName')->with('test_daemon')->willReturn([$exApp]);
 		$this->exAppService->method('disableExAppInternal')->willReturn(true);
+		$this->dockerActions->expects(self::never())->method('stopExApp');
 		$this->dockerActions->expects(self::never())->method('removeExApp');
 		$this->exAppService->expects(self::never())->method('logExAppDataDeleted');
 		$this->exAppService->expects(self::once())->method('unregisterExApp')->with('test_app');
 
-		$this->service->removeExAppsByDaemonConfigName($this->dockerSocketProxyDaemon());
+		$this->service->removeExAppsByDaemonConfigName($daemonConfig);
 	}
 
 	private function createRequestForUser(string $appId, string $userId, string $secret): MockObject&\OCP\IRequest {

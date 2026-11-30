@@ -75,7 +75,7 @@ readonly class DaemonCheck implements ISetupCheck {
 		if (DockerActions::isDockerSocketProxy($daemonConfig)) {
 			return SetupResult::error(
 				$this->l10n->t('The default deploy daemon uses Docker Socket Proxy, which is no longer supported. Set a HaRP daemon as the default.'),
-				'https://github.com/nextcloud/HaRP#migrating-exapps-from-docker-socket-proxy-to-harp',
+				DockerActions::DOCKER_SOCKET_PROXY_MIGRATION_URL,
 			);
 		}
 

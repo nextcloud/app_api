@@ -16,7 +16,7 @@ This is the start point for working with **`app_api`**. The guidance has two hal
   canonical home for these guides.
 - **Developing `app_api` itself** (this repository's PHP/Vue code): the rest of this file.
 
-This repo's `main` is the NC35 dev line; released majors live on `stableXX` branches. This is a **living
+This repo's `main` is the NC36 dev line; released majors live on `stableXX` branches. This is a **living
 document**; [Keep this file portable and current](#5-keep-this-file-portable-and-current) says where updates
 go.
 

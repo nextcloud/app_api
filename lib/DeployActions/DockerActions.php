@@ -34,7 +34,9 @@ class DockerActions implements IDeployActions {
 	public const APP_API_HAPROXY_USER = 'app_api_haproxy_user';
 	public const DEPLOY_ID = 'docker-install';
 	public const DOCKER_SOCKET_PROXY_ERROR = 'Docker Socket Proxy daemons are no longer supported, use a HaRP daemon.';
-	public const DOCKER_SOCKET_PROXY_EXAPP_ERROR = 'Docker Socket Proxy daemons are no longer supported. To move the ExApp, uninstall it keeping its data and install it on a HaRP daemon on the same Docker host.';
+	public const DOCKER_SOCKET_PROXY_MIGRATION_URL = 'https://github.com/nextcloud/HaRP#migrating-exapps-from-docker-socket-proxy-to-harp';
+	public const DOCKER_SOCKET_PROXY_EXAPP_ERROR = 'Docker Socket Proxy daemons are no longer supported. To move the ExApp, uninstall it keeping its data and install it on a HaRP daemon on the same Docker host, as described in ' . self::DOCKER_SOCKET_PROXY_MIGRATION_URL;
+	public const DOCKER_SOCKET_PROXY_KEPT_WARNING = 'Daemon "%s" uses Docker Socket Proxy, which is no longer supported, so container %s and its data volume are kept. Install the ExApp on a HaRP daemon on the same Docker host to reuse the data, or remove both by hand.';
 
 	private Client $guzzleClient;
 
@@ -739,7 +741,7 @@ class DockerActions implements IDeployActions {
 			return sprintf('%s/exapps/%s', $url, $appId);
 		}
 
-		// ExApps deployed by a Docker Socket Proxy daemon are reached directly
+		// Docker Socket Proxy ExApps are reached without HaRP, through the proxy itself for HTTPS daemons
 		$auth = [];
 		if (isset($deployConfig['additional_options']['OVERRIDE_APP_HOST'])
 			&& $deployConfig['additional_options']['OVERRIDE_APP_HOST'] !== ''

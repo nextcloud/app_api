@@ -156,14 +156,14 @@ class RegisterDaemon extends Command {
 			$output->writeln('<comment>Warning: The host contains a port, which will be ignored for manual-install daemons. The ExApp\'s port from --json-info will be used instead.</comment>');
 		}
 
-		if ($acceptsDeployId === 'docker-install' && !$isHarp) {
-			$output->writeln('Value error: Docker Socket Proxy is no longer supported, a `docker-install` daemon requires --harp.');
-			return 1;
-		}
-
 		if ($this->daemonConfigService->getDaemonConfigByName($name) !== null) {
 			$output->writeln(sprintf('Registration skipped, as the daemon config `%s` already exists.', $name));
 			return 0;
+		}
+
+		if ($acceptsDeployId === 'docker-install' && !$isHarp) {
+			$output->writeln('Value error: Docker Socket Proxy is no longer supported, a `docker-install` daemon requires --harp.');
+			return 1;
 		}
 
 		$secret = $isHarp ? $input->getOption('harp_shared_key') : '';

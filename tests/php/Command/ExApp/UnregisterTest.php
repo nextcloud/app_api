@@ -93,7 +93,7 @@ class UnregisterTest extends TestCase {
 		$this->dockerActions->expects(self::never())->method('removeExApp');
 		$this->exAppService->expects(self::never())->method('logExAppDataDeleted');
 		$this->exAppService->expects(self::once())->method('unregisterExApp')->with('test_app');
-		$message = 'Daemon "test_daemon" uses Docker Socket Proxy, which is no longer supported, so container nc_app_test_app and its data volume are kept. Install the ExApp on a HaRP daemon on the same Docker host to reuse the data, or remove the container by hand.';
+		$message = 'Daemon "test_daemon" uses Docker Socket Proxy, which is no longer supported, so container nc_app_test_app and its data volume are kept. Install the ExApp on a HaRP daemon on the same Docker host to reuse the data, or remove both by hand.';
 		$this->logger->expects(self::once())->method('warning')->with($message);
 
 		self::assertSame(0, $this->commandTester->execute(['appid' => 'test_app', '--rm-data' => true, '--silent' => true]));

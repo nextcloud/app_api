@@ -36,14 +36,18 @@ class DockerActionsTest extends TestCase {
 		parent::setUp();
 
 		$this->appConfig = $this->createMock(IAppConfig::class);
+		$this->dockerActions = $this->createDockerActions($this->createMock(IConfig::class), $this->createMock(ICertificateManager::class));
+	}
+
+	private function createDockerActions(IConfig $config, ICertificateManager $certificateManager): DockerActions {
 		$crypto = $this->createMock(ICrypto::class);
 		$crypto->method('decrypt')->willReturnCallback(static fn (string $value): string => substr($value, strlen('encrypted:')));
 
-		$this->dockerActions = new DockerActions(
+		return new DockerActions(
 			$this->createMock(LoggerInterface::class),
 			$this->appConfig,
-			$this->createMock(IConfig::class),
-			$this->createMock(ICertificateManager::class),
+			$config,
+			$certificateManager,
 			$this->createMock(IAppManager::class),
 			$this->createMock(IURLGenerator::class),
 			$this->createMock(AppAPICommonService::class),
@@ -234,5 +238,31 @@ class DockerActionsTest extends TestCase {
 		$guzzleClient = (new ReflectionProperty($this->dockerActions, 'guzzleClient'))->getValue($this->dockerActions);
 		self::assertNull($guzzleClient->getConfig('auth'));
 		self::assertSame('', $guzzleClient->getConfig('headers')['harp-shared-key']);
+	}
+
+	public static function harpProtocolProvider(): array {
+		return [
+			'HTTPS' => ['https', '/var/www/html/data/nextcloud.crt'],
+			'HTTP' => ['http', true],
+		];
+	}
+
+	#[DataProvider('harpProtocolProvider')]
+	public function testInitGuzzleClientVerifiesHttpsHarpWithTheNextcloudCaBundle(string $protocol, string|bool $expectedVerify): void {
+		$config = $this->createMock(IConfig::class);
+		$config->method('getSystemValueBool')->with('installed', false)->willReturn(true);
+		$certificateManager = $this->createMock(ICertificateManager::class);
+		$certificateManager->method('getAbsoluteBundlePath')->willReturn('/var/www/html/data/nextcloud.crt');
+		$dockerActions = $this->createDockerActions($config, $certificateManager);
+
+		$dockerActions->initGuzzleClient(new DaemonConfig([
+			'protocol' => $protocol,
+			'host' => 'harp.example.com:8780',
+			'deploy_config' => ['haproxy_password' => 'encrypted:a_shared_key', 'harp' => ['docker_socket_port' => 24000]],
+		]));
+
+		$guzzleClient = (new ReflectionProperty($dockerActions, 'guzzleClient'))->getValue($dockerActions);
+		self::assertSame($expectedVerify, $guzzleClient->getConfig('verify'));
+		self::assertSame('a_shared_key', $guzzleClient->getConfig('headers')['harp-shared-key']);
 	}
 }

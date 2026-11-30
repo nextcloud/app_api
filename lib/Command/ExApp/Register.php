@@ -117,9 +117,19 @@ class Register extends Command {
 		}
 		$appId = $appInfo['id'];  # value from $appInfo should have higher priority
 
-		$daemonConfigName = $input->getArgument('daemon-config-name');
-		if (!isset($daemonConfigName) || $daemonConfigName === '') {
-			$daemonConfigName = $this->appConfig->getValueString(Application::APP_ID, 'default_daemon_config', lazy: true);
+		$daemonConfigName = (string)$input->getArgument('daemon-config-name');
+		$appInfoDaemonConfigName = (string)($appInfo['daemon_config_name'] ?? '');
+		if ($daemonConfigName !== '' && $appInfoDaemonConfigName !== '' && $appInfoDaemonConfigName !== $daemonConfigName) {
+			$this->logger->error(sprintf('ExApp %s: the app info names daemon config %s, but the command names %s.', $appId, $appInfoDaemonConfigName, $daemonConfigName));
+			if ($outputConsole) {
+				$output->writeln(sprintf('ExApp %s: the app info names daemon config %s, but the command names %s.', $appId, $appInfoDaemonConfigName, $daemonConfigName));
+			}
+			return 2;
+		}
+		if ($daemonConfigName === '') {
+			$daemonConfigName = $appInfoDaemonConfigName !== ''
+				? $appInfoDaemonConfigName
+				: $this->appConfig->getValueString(Application::APP_ID, 'default_daemon_config', lazy: true);
 		}
 		$daemonConfig = $this->daemonConfigService->getDaemonConfigByName($daemonConfigName);
 		if ($daemonConfig === null) {
@@ -153,7 +163,7 @@ class Register extends Command {
 
 		$appInfo['port'] = $appInfo['port'] ?? $this->exAppService->getExAppFreePort();
 		$appInfo['secret'] = $appInfo['secret'] ?? $this->random->generate(128);
-		$appInfo['daemon_config_name'] = $appInfo['daemon_config_name'] ?? $daemonConfigName;
+		$appInfo['daemon_config_name'] = $daemonConfigName;
 		$exApp = $this->exAppService->registerExApp($appInfo);
 		if (!$exApp) {
 			$this->logger->error(sprintf('Error during registering ExApp %s.', $appId));

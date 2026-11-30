@@ -102,7 +102,7 @@ class Unregister extends Command {
 		}
 		if ($daemonConfig !== null) {
 			if (DockerActions::isDockerSocketProxy($daemonConfig)) {
-				$message = sprintf('Daemon "%s" uses Docker Socket Proxy, which is no longer supported, so container %s and its data volume are kept. Install the ExApp on a HaRP daemon on the same Docker host to reuse the data, or remove the container by hand.', $daemonConfig->getName(), $this->dockerActions->buildExAppContainerName($appId));
+				$message = sprintf(DockerActions::DOCKER_SOCKET_PROXY_KEPT_WARNING, $daemonConfig->getName(), $this->dockerActions->buildExAppContainerName($appId));
 				$this->logger->warning($message);
 				if (!$silent) {
 					$output->writeln($message);

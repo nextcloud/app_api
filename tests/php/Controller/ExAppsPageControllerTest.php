@@ -324,7 +324,7 @@ class ExAppsPageControllerTest extends TestCase {
 		$response = $this->controller->getAppLogs('fake_app');
 
 		self::assertSame(
-			json_encode(['error' => 'Docker Socket Proxy daemons are no longer supported. To move the ExApp, uninstall it keeping its data and install it on a HaRP daemon on the same Docker host.']),
+			json_encode(['error' => 'Docker Socket Proxy daemons are no longer supported. To move the ExApp, uninstall it keeping its data and install it on a HaRP daemon on the same Docker host, as described in %s']),
 			$response->render(),
 		);
 	}

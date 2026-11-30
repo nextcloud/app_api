@@ -54,6 +54,6 @@ class UpdateTest extends TestCase {
 		));
 
 		self::assertSame(2, $commandTester->execute(['appid' => 'test_app']));
-		self::assertStringContainsString('Daemon config dsp_daemon: ' . DockerActions::DOCKER_SOCKET_PROXY_EXAPP_ERROR, $commandTester->getDisplay());
+		self::assertStringContainsString('ExApp test_app on daemon config dsp_daemon: ' . DockerActions::DOCKER_SOCKET_PROXY_EXAPP_ERROR, $commandTester->getDisplay());
 	}
 }
