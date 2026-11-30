@@ -125,6 +125,7 @@ jobs:
           persist-credentials: false
           path: nc_py_api
           repository: cloud-py-api/nc_py_api
+          ref: v0.30.3
 
       - name: Install NcPyApi
         working-directory: nc_py_api
@@ -243,6 +244,7 @@ jobs:
           persist-credentials: false
           path: nc_py_api
           repository: cloud-py-api/nc_py_api
+          ref: v0.30.3
 
       - name: Install NcPyApi
         working-directory: nc_py_api
@@ -364,6 +366,7 @@ jobs:
           persist-credentials: false
           path: nc_py_api
           repository: cloud-py-api/nc_py_api
+          ref: v0.30.3
 
       - name: Install NcPyApi
         working-directory: nc_py_api
@@ -480,6 +483,7 @@ jobs:
           persist-credentials: false
           path: nc_py_api
           repository: cloud-py-api/nc_py_api
+          ref: v0.30.3
 
       - name: Install NcPyApi
         working-directory: nc_py_api
