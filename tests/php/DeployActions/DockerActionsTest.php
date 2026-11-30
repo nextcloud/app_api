@@ -19,7 +19,6 @@ use OCP\App\IAppManager;
 use OCP\IAppConfig;
 use OCP\ICertificateManager;
 use OCP\IConfig;
-use OCP\ITempManager;
 use OCP\IURLGenerator;
 use OCP\Security\ICrypto;
 use PHPUnit\Framework\Attributes\DataProvider;
@@ -37,18 +36,23 @@ class DockerActionsTest extends TestCase {
 		parent::setUp();
 
 		$this->appConfig = $this->createMock(IAppConfig::class);
+		$this->dockerActions = $this->createDockerActions($this->createMock(IConfig::class), $this->createMock(ICertificateManager::class));
+	}
 
-		$this->dockerActions = new DockerActions(
+	private function createDockerActions(IConfig $config, ICertificateManager $certificateManager): DockerActions {
+		$crypto = $this->createMock(ICrypto::class);
+		$crypto->method('decrypt')->willReturnCallback(static fn (string $value): string => substr($value, strlen('encrypted:')));
+
+		return new DockerActions(
 			$this->createMock(LoggerInterface::class),
 			$this->appConfig,
-			$this->createMock(IConfig::class),
-			$this->createMock(ICertificateManager::class),
+			$config,
+			$certificateManager,
 			$this->createMock(IAppManager::class),
 			$this->createMock(IURLGenerator::class),
 			$this->createMock(AppAPICommonService::class),
 			$this->createMock(ExAppService::class),
-			$this->createMock(ITempManager::class),
-			$this->createMock(ICrypto::class),
+			$crypto,
 			$this->createMock(ExAppDeployOptionsService::class),
 		);
 	}
@@ -188,6 +192,39 @@ class DockerActionsTest extends TestCase {
 		self::assertSame(['nanoCPUs' => 1070000000], $params['container_params']['resourceLimits']);
 	}
 
+	public static function dockerSocketProxyProvider(): array {
+		return [
+			'Docker without HaRP' => ['docker-install', [], true],
+			'Docker with HaRP' => ['docker-install', ['harp' => ['frp_address' => 'appapi-harp:8782']], false],
+			'manual install without HaRP' => ['manual-install', [], false],
+			'Kubernetes' => ['kubernetes-install', ['harp' => ['exapp_direct' => true]], false],
+		];
+	}
+
+	#[DataProvider('dockerSocketProxyProvider')]
+	public function testIsDockerSocketProxy(string $acceptsDeployId, array $deployConfig, bool $expected): void {
+		$daemonConfig = new DaemonConfig(['accepts_deploy_id' => $acceptsDeployId, 'deploy_config' => $deployConfig]);
+
+		self::assertSame($expected, DockerActions::isDockerSocketProxy($daemonConfig));
+	}
+
+	public static function dockerSocketProxyExAppUrlProvider(): array {
+		return [
+			'host network' => ['http', 'dsp:2375', ['net' => 'host'], 'http://localhost:23000', []],
+			'Docker network' => ['http', 'dsp:2375', ['net' => 'nextcloud'], 'http://test-deploy:23000', []],
+			'remote over HTTPS' => ['https', 'dsp.example.com:2375', ['net' => 'host', 'haproxy_password' => 'encrypted:a_password'], 'https://dsp.example.com:23000', [DockerActions::APP_API_HAPROXY_USER, 'a_password']],
+			'overridden host' => ['http', 'dsp:2375', ['net' => 'host', 'additional_options' => ['OVERRIDE_APP_HOST' => '10.0.0.5']], 'http://10.0.0.5:23000', []],
+		];
+	}
+
+	#[DataProvider('dockerSocketProxyExAppUrlProvider')]
+	public function testResolveExAppUrlReachesADockerSocketProxyExAppDirectly(string $protocol, string $host, array $deployConfig, string $expectedUrl, array $expectedAuth): void {
+		$auth = [];
+
+		self::assertSame($expectedUrl, $this->dockerActions->resolveExAppUrl('test-deploy', $protocol, $host, $deployConfig, 23000, $auth));
+		self::assertSame($expectedAuth, $auth);
+	}
+
 	public function testInitGuzzleClientForHarpWithoutKey(): void {
 		// What "Check connection" sends for a HaRP daemon before a key is typed.
 		$daemonConfig = new DaemonConfig([
@@ -201,5 +238,31 @@ class DockerActionsTest extends TestCase {
 		$guzzleClient = (new ReflectionProperty($this->dockerActions, 'guzzleClient'))->getValue($this->dockerActions);
 		self::assertNull($guzzleClient->getConfig('auth'));
 		self::assertSame('', $guzzleClient->getConfig('headers')['harp-shared-key']);
+	}
+
+	public static function harpProtocolProvider(): array {
+		return [
+			'HTTPS' => ['https', '/var/www/html/data/nextcloud.crt'],
+			'HTTP' => ['http', true],
+		];
+	}
+
+	#[DataProvider('harpProtocolProvider')]
+	public function testInitGuzzleClientVerifiesHttpsHarpWithTheNextcloudCaBundle(string $protocol, string|bool $expectedVerify): void {
+		$config = $this->createMock(IConfig::class);
+		$config->method('getSystemValueBool')->with('installed', false)->willReturn(true);
+		$certificateManager = $this->createMock(ICertificateManager::class);
+		$certificateManager->method('getAbsoluteBundlePath')->willReturn('/var/www/html/data/nextcloud.crt');
+		$dockerActions = $this->createDockerActions($config, $certificateManager);
+
+		$dockerActions->initGuzzleClient(new DaemonConfig([
+			'protocol' => $protocol,
+			'host' => 'harp.example.com:8780',
+			'deploy_config' => ['haproxy_password' => 'encrypted:a_shared_key', 'harp' => ['docker_socket_port' => 24000]],
+		]));
+
+		$guzzleClient = (new ReflectionProperty($dockerActions, 'guzzleClient'))->getValue($dockerActions);
+		self::assertSame($expectedVerify, $guzzleClient->getConfig('verify'));
+		self::assertSame('a_shared_key', $guzzleClient->getConfig('headers')['harp-shared-key']);
 	}
 }

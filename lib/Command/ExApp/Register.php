@@ -117,15 +117,33 @@ class Register extends Command {
 		}
 		$appId = $appInfo['id'];  # value from $appInfo should have higher priority
 
-		$daemonConfigName = $input->getArgument('daemon-config-name');
-		if (!isset($daemonConfigName) || $daemonConfigName === '') {
-			$daemonConfigName = $this->appConfig->getValueString(Application::APP_ID, 'default_daemon_config', lazy: true);
+		$daemonConfigName = (string)$input->getArgument('daemon-config-name');
+		$appInfoDaemonConfigName = (string)($appInfo['daemon_config_name'] ?? '');
+		if ($daemonConfigName !== '' && $appInfoDaemonConfigName !== '' && $appInfoDaemonConfigName !== $daemonConfigName) {
+			$this->logger->error(sprintf('ExApp %s: the app info names daemon config %s, but the command names %s.', $appId, $appInfoDaemonConfigName, $daemonConfigName));
+			if ($outputConsole) {
+				$output->writeln(sprintf('ExApp %s: the app info names daemon config %s, but the command names %s.', $appId, $appInfoDaemonConfigName, $daemonConfigName));
+			}
+			return 2;
+		}
+		if ($daemonConfigName === '') {
+			$daemonConfigName = $appInfoDaemonConfigName !== ''
+				? $appInfoDaemonConfigName
+				: $this->appConfig->getValueString(Application::APP_ID, 'default_daemon_config', lazy: true);
 		}
 		$daemonConfig = $this->daemonConfigService->getDaemonConfigByName($daemonConfigName);
 		if ($daemonConfig === null) {
 			$this->logger->error(sprintf('Daemon config %s not found.', $daemonConfigName));
 			if ($outputConsole) {
 				$output->writeln(sprintf('Daemon config %s not found.', $daemonConfigName));
+			}
+			return 2;
+		}
+
+		if (DockerActions::isDockerSocketProxy($daemonConfig)) {
+			$this->logger->error(sprintf('Daemon config %s: %s', $daemonConfig->getName(), DockerActions::DOCKER_SOCKET_PROXY_ERROR));
+			if ($outputConsole) {
+				$output->writeln(sprintf('Daemon config %s: %s', $daemonConfig->getName(), DockerActions::DOCKER_SOCKET_PROXY_ERROR));
 			}
 			return 2;
 		}
@@ -145,7 +163,7 @@ class Register extends Command {
 
 		$appInfo['port'] = $appInfo['port'] ?? $this->exAppService->getExAppFreePort();
 		$appInfo['secret'] = $appInfo['secret'] ?? $this->random->generate(128);
-		$appInfo['daemon_config_name'] = $appInfo['daemon_config_name'] ?? $daemonConfigName;
+		$appInfo['daemon_config_name'] = $daemonConfigName;
 		$exApp = $this->exAppService->registerExApp($appInfo);
 		if (!$exApp) {
 			$this->logger->error(sprintf('Error during registering ExApp %s.', $appId));
@@ -172,11 +190,7 @@ class Register extends Command {
 		$k8sRoles = [];
 		if ($daemonConfig->getAcceptsDeployId() === $this->dockerActions->getAcceptsDeployId()) {
 			$deployParams = $this->dockerActions->buildDeployParams($daemonConfig, $appInfo);
-			if (boolval($exApp->getDeployConfig()['harp'] ?? false)) {
-				$deployResult = $this->dockerActions->deployExAppHarp($exApp, $daemonConfig, $deployParams);
-			} else {
-				$deployResult = $this->dockerActions->deployExApp($exApp, $daemonConfig, $deployParams);
-			}
+			$deployResult = $this->dockerActions->deployExApp($exApp, $daemonConfig, $deployParams);
 			if ($deployResult) {
 				$this->logger->error(sprintf('ExApp %s deployment failed. Error: %s', $appId, $deployResult));
 				if ($outputConsole) {
