@@ -24,11 +24,12 @@ and this project adheres to [Semantic Versioning](http://semver.org/).
 - The ExApp proxy accepts `HEAD` on routes that list `GET` and reads a route's verb as a list of methods, as HaRP does. #1144
 - The HaRP version check in the admin overview warns about HaRP older than 0.4.8, which checks the HTTP method of requests to ExApps. #1149
 - Failed HaRP shared key checks answer 429 after too many attempts. #1130
+- `occ app_api:app:register` refuses a `daemon_config_name` in `--json-info` that differs from the daemon argument, and uses it when no daemon is given. #1209
 
 ### Removed
 
 - Docker Socket Proxy daemons: new ones are refused, and ExApps already on one keep running until they are installed on a HaRP daemon. #1209
-- The `--haproxy_password` option of `occ app_api:daemon:register`, the `removeContainer` parameter of the ExApp uninstall route and the deprecated Docker Socket Proxy constants and method of `AIODockerActions`. #1209
+- The `removeContainer` parameter of the ExApp uninstall route and the deprecated Docker Socket Proxy constants and method of `AIODockerActions`; `occ app_api:daemon:register` ignores `--haproxy_password`. #1209
 
 ### Fixed
 

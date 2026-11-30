@@ -596,7 +596,7 @@ class ExAppsPageController extends Controller {
 		$daemonConfig = $this->daemonConfigService->getDaemonConfigByName($exApp->getDaemonConfigName());
 		if (DockerActions::isDockerSocketProxy($daemonConfig)) {
 			return new DataDownloadResponse(
-				json_encode(['error' => $this->l10n->t('Docker Socket Proxy daemons are no longer supported. To move the ExApp, uninstall it keeping its data and install it on a HaRP daemon on the same Docker host, as described in %s', [DockerActions::DOCKER_SOCKET_PROXY_MIGRATION_URL])]),
+				json_encode(['error' => $this->l10n->t('Docker Socket Proxy daemons are no longer supported. To move the ExApp, uninstall it keeping its data and install it on a HaRP daemon on the same Docker host, as described in %s', [DockerActions::DOCKER_SOCKET_PROXY_MIGRATION_URL])], JSON_UNESCAPED_SLASHES),
 				$this->dockerActions->buildExAppContainerName($appId) . '_logs.txt',
 				'text/plain'
 			);

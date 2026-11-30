@@ -38,6 +38,7 @@ class RegisterDaemonTest extends TestCase {
 			'protocol' => 'http',
 			'host' => $host,
 			'nextcloud_url' => 'http://nextcloud.local',
+			'--haproxy_password' => 'a_password',
 		]));
 		self::assertStringContainsString('Docker Socket Proxy is no longer supported, a `docker-install` daemon requires --harp.', $commandTester->getDisplay());
 	}
@@ -54,8 +55,9 @@ class RegisterDaemonTest extends TestCase {
 			'display-name' => 'Docker',
 			'accepts-deploy-id' => 'docker-install',
 			'protocol' => 'http',
-			'host' => '/var/run/docker.sock',
+			'host' => 'nextcloud-appapi-dsp:2375',
 			'nextcloud_url' => 'http://nextcloud.local',
+			'--haproxy_password' => 'a_password',
 		]));
 		self::assertStringContainsString('Registration skipped, as the daemon config `docker_local` already exists.', $commandTester->getDisplay());
 	}

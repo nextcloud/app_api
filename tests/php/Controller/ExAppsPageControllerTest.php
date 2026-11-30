@@ -55,7 +55,7 @@ class ExAppsPageControllerTest extends TestCase {
 		$this->l10nFactory = $this->createMock(IFactory::class);
 		$this->exAppFetcher = $this->createMock(ExAppFetcher::class);
 		$l10n = $this->createMock(IL10N::class);
-		$l10n->method('t')->willReturnArgument(0);
+		$l10n->method('t')->willReturnCallback(static fn (string $text, array $parameters = []): string => vsprintf($text, $parameters));
 		$logger = $this->createMock(LoggerInterface::class);
 		$this->appManager = $this->createMock(IAppManager::class);
 		$this->exAppService = $this->createMock(ExAppService::class);
@@ -314,6 +314,7 @@ class ExAppsPageControllerTest extends TestCase {
 
 		$response = $this->controller->updateApp('fake_app');
 		self::assertSame(Http::STATUS_INTERNAL_SERVER_ERROR, $response->getStatus());
+		self::assertSame(['data' => ['message' => DockerActions::DOCKER_SOCKET_PROXY_EXAPP_ERROR]], $response->getData());
 	}
 
 	public function testGetAppLogsOfADockerSocketProxyExAppAnswersThatItIsNotSupported(): void {
@@ -324,7 +325,7 @@ class ExAppsPageControllerTest extends TestCase {
 		$response = $this->controller->getAppLogs('fake_app');
 
 		self::assertSame(
-			json_encode(['error' => 'Docker Socket Proxy daemons are no longer supported. To move the ExApp, uninstall it keeping its data and install it on a HaRP daemon on the same Docker host, as described in %s']),
+			json_encode(['error' => DockerActions::DOCKER_SOCKET_PROXY_EXAPP_ERROR], JSON_UNESCAPED_SLASHES),
 			$response->render(),
 		);
 	}
