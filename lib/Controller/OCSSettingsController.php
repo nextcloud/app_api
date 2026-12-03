@@ -11,11 +11,13 @@ namespace OCA\AppAPI\Controller;
 
 use OCA\AppAPI\AppInfo\Application;
 use OCA\AppAPI\Attribute\AppAPIAuth;
+use OCA\AppAPI\Exceptions\InvalidSettingsFormException;
 use OCA\AppAPI\Service\UI\SettingsService;
 use OCP\AppFramework\Http;
 use OCP\AppFramework\Http\Attribute\NoCSRFRequired;
 use OCP\AppFramework\Http\Attribute\PublicPage;
 use OCP\AppFramework\Http\DataResponse;
+use OCP\AppFramework\OCS\OCSBadRequestException;
 use OCP\AppFramework\OCSController;
 use OCP\IRequest;
 
@@ -37,6 +39,7 @@ class OCSSettingsController extends OCSController {
 	 * @param array<string, mixed> $formScheme Declarative settings form scheme
 	 *
 	 * @return DataResponse<Http::STATUS_OK, list<empty>, array{}>|DataResponse<Http::STATUS_BAD_REQUEST, list<empty>, array{}>
+	 * @throws OCSBadRequestException Settings form could not be registered; validation failures include a reason in the OCS message
 	 *
 	 * 200: Settings form registered
 	 * 400: Settings form could not be registered
@@ -45,8 +48,12 @@ class OCSSettingsController extends OCSController {
 	#[PublicPage]
 	#[AppAPIAuth]
 	public function registerForm(array $formScheme): DataResponse {
-		$settingsForm = $this->settingsService->registerForm(
-			$this->request->getHeader('ex-app-id'), $formScheme);
+		try {
+			$settingsForm = $this->settingsService->registerForm(
+				$this->request->getHeader('ex-app-id'), $formScheme);
+		} catch (InvalidSettingsFormException $e) {
+			throw new OCSBadRequestException($e->getMessage());
+		}
 		if ($settingsForm === null) {
 			return new DataResponse([], Http::STATUS_BAD_REQUEST);
 		}

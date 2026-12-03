@@ -19,6 +19,7 @@ use OCA\AppAPI\Listener\DeclarativeSettings\RegisterDeclarativeSettingsListener;
 use OCA\AppAPI\Service\UI\SettingsFormValidator;
 use OCA\AppAPI\Service\UI\SettingsService;
 use OCP\AppFramework\Http;
+use OCP\AppFramework\OCS\OCSBadRequestException;
 use OCP\EventDispatcher\IEventDispatcher;
 use OCP\IAppConfig;
 use OCP\ICacheFactory;
@@ -144,9 +145,7 @@ class OCSSettingsControllerTest extends TestCase {
 		$scheme = $this->buildScheme();
 		$scheme['section_type'] = 'unsupported';
 
-		$response = $this->controller->registerForm($scheme);
-
-		self::assertSame(Http::STATUS_BAD_REQUEST, $response->getStatus());
+		$this->assertRegistrationRejected($scheme, 'section_type must be admin or personal');
 		self::assertSame(Http::STATUS_NOT_FOUND, $this->controller->getForm(self::TEST_FORM_ID)->getStatus());
 	}
 
@@ -183,7 +182,8 @@ class OCSSettingsControllerTest extends TestCase {
 				Server::get(ICrypto::class),
 			);
 			$listener->handle(new DeclarativeSettingsRegisterFormEvent($manager));
-			return $manager->getFormIDs($user, 'personal', 'phpunit_section')[self::TEST_APP_ID] ?? [];
+			$forms = $manager->getFormsWithValues($user, 'personal', 'phpunit_section');
+			return array_column(array_filter($forms, static fn (array $form) => $form['app'] === self::TEST_APP_ID), 'id');
 		};
 
 		$scheme = $this->buildScheme();
@@ -209,7 +209,7 @@ class OCSSettingsControllerTest extends TestCase {
 		self::assertSame(Http::STATUS_OK, $this->controller->registerForm($scheme)->getStatus());
 		$before = $this->controller->getForm(self::TEST_FORM_ID)->getData();
 		$scheme['id'] = 'second_form';
-		self::assertSame(Http::STATUS_BAD_REQUEST, $this->controller->registerForm($scheme)->getStatus());
+		$this->assertRegistrationRejected($scheme, 'Field IDs must be unique across forms of the same ExApp');
 		self::assertSame(Http::STATUS_NOT_FOUND, $this->controller->getForm('second_form')->getStatus());
 		self::assertSame($before, $this->controller->getForm(self::TEST_FORM_ID)->getData());
 		$scheme['fields'][0]['id'] = 'another_field';
@@ -225,20 +225,33 @@ class OCSSettingsControllerTest extends TestCase {
 
 	public static function fieldRegistrationCases(): array {
 		return [
-			'null default' => [['type' => 'text', 'default' => null], Http::STATUS_BAD_REQUEST],
-			'unknown field storage' => [['type' => 'text', 'default' => '', 'storage_type' => 'relay'], Http::STATUS_BAD_REQUEST],
-			'internal field storage' => [['type' => 'text', 'default' => '', 'storage_type' => 'internal'], Http::STATUS_OK],
-			'explicit external storage and empty string' => [['type' => 'text', 'default' => '', 'storage_type' => 'external'], Http::STATUS_OK],
-			'zero default' => [['type' => 'number', 'default' => 0], Http::STATUS_OK],
-			'false default' => [['type' => 'checkbox', 'default' => false], Http::STATUS_OK],
+			'null default' => [['type' => 'text', 'default' => null], 'fields[0].default must be set and non-null'],
+			'unknown field storage' => [['type' => 'text', 'default' => '', 'storage_type' => 'relay'], 'fields[0].storage_type must be internal or external'],
+			'internal field storage' => [['type' => 'text', 'default' => '', 'storage_type' => 'internal'], null],
+			'explicit external storage and empty string' => [['type' => 'text', 'default' => '', 'storage_type' => 'external'], null],
+			'zero default' => [['type' => 'number', 'default' => 0], null],
+			'false default' => [['type' => 'checkbox', 'default' => false], null],
+			'empty checkbox object after request decoding' => [['type' => 'multi-checkbox', 'default' => [], 'options' => [['name' => 'First', 'value' => 'first']]], null],
 		];
 	}
 
 	#[DataProvider('fieldRegistrationCases')]
-	public function testRegistersOnlyFieldsWithUsableDefaultsAndStorage(array $properties, int $expectedStatus): void {
+	public function testRegistersOnlyFieldsWithUsableDefaultsAndStorage(array $properties, ?string $expectedError): void {
 		$scheme = $this->buildScheme();
 		$scheme['fields'] = [['id' => 'setting', 'title' => 'Setting'] + $properties];
-		self::assertSame($expectedStatus, $this->controller->registerForm($scheme)->getStatus());
+		if ($expectedError !== null) {
+			$this->assertRegistrationRejected($scheme, $expectedError);
+		} else {
+			self::assertSame(Http::STATUS_OK, $this->controller->registerForm($scheme)->getStatus());
+		}
+	}
+
+	public function testFormWithoutPriorityCanBeRegisteredAgain(): void {
+		$scheme = $this->buildScheme();
+		unset($scheme['priority']);
+		self::assertSame(Http::STATUS_OK, $this->controller->registerForm($scheme)->getStatus());
+		self::assertSame(Http::STATUS_OK, $this->controller->registerForm($scheme)->getStatus());
+		self::assertArrayNotHasKey('priority', $this->controller->getForm(self::TEST_FORM_ID)->getData());
 	}
 
 	public function testInvalidUpdateIsRejectedAndPreservesExistingForm(): void {
@@ -248,11 +261,19 @@ class OCSSettingsControllerTest extends TestCase {
 
 		$update = $original;
 		$update['section_type'] = 'unsupported';
-		$response = $this->controller->registerForm($update);
-
-		self::assertSame(Http::STATUS_BAD_REQUEST, $response->getStatus());
+		$this->assertRegistrationRejected($update, 'section_type must be admin or personal');
 		$stored = $this->controller->getForm(self::TEST_FORM_ID);
 		self::assertSame(Http::STATUS_OK, $stored->getStatus());
 		self::assertSame($before, $stored->getData());
+	}
+
+	private function assertRegistrationRejected(array $scheme, string $reason): void {
+		try {
+			$this->controller->registerForm($scheme);
+			self::fail('Expected a settings validation error');
+		} catch (OCSBadRequestException $e) {
+			self::assertSame(Http::STATUS_BAD_REQUEST, $e->getCode());
+			self::assertSame($reason, $e->getMessage());
+		}
 	}
 }

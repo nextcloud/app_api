@@ -13,8 +13,7 @@ use OCP\Settings\DeclarativeSettingsTypes as Types;
 
 /**
  * Check ExApp schemas both before storage and when loading previously stored forms.
- * Registration in Core alone does not check everything needed later: sorting uses
- * the priority, and AppAPI needs a non-null default when no value has been saved.
+ * AppAPI needs a non-null default when no value has been saved.
  */
 class SettingsFormValidator {
 	private const CHOICE_TYPES = [Types::SELECT, Types::MULTI_SELECT, Types::RADIO, Types::MULTI_CHECKBOX];
@@ -27,18 +26,14 @@ class SettingsFormValidator {
 				return "$key must be a non-empty string";
 			}
 		}
-		// Core uses the form ID after an app prefix in an unescaped CSS ID selector.
-		if (preg_match('/\A[a-zA-Z0-9_\-\x{0080}-\x{10FFFF}]+\z/u', $schema['id']) !== 1) {
-			return 'id must be usable in a CSS ID selector';
-		}
 		if (!is_string($schema['title'] ?? null)) {
 			return 'title must be a string';
 		}
 		if (!in_array($schema['section_type'] ?? null, [Types::SECTION_TYPE_ADMIN, Types::SECTION_TYPE_PERSONAL], true)) {
 			return 'section_type must be admin or personal';
 		}
-		if (!is_int($schema['priority'] ?? null)) {
-			return 'priority must be an integer';
+		if (array_key_exists('priority', $schema) && !is_int($schema['priority'])) {
+			return 'priority must be an integer when provided';
 		}
 		if (!is_array($schema['fields'] ?? null) || !array_is_list($schema['fields'])) {
 			return 'fields must be a list';
@@ -106,6 +101,10 @@ class SettingsFormValidator {
 			return true;
 		}
 		if (is_array($default)) {
+			// The request decoder represents an empty JSON object as an empty PHP array.
+			if ($default === []) {
+				return true;
+			}
 			// GetValueListener encodes PHP lists as JSON arrays and maps as JSON objects.
 			return array_is_list($default) === ($type === Types::MULTI_SELECT);
 		}

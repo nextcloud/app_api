@@ -12,6 +12,7 @@ namespace OCA\AppAPI\Service\UI;
 use OCA\AppAPI\AppInfo\Application;
 use OCA\AppAPI\Db\UI\SettingsForm;
 use OCA\AppAPI\Db\UI\SettingsFormMapper;
+use OCA\AppAPI\Exceptions\InvalidSettingsFormException;
 use OCP\AppFramework\Db\DoesNotExistException;
 use OCP\AppFramework\Db\MultipleObjectsReturnedException;
 use OCP\DB\Exception;
@@ -34,6 +35,7 @@ class SettingsService {
 		}
 	}
 
+	/** @throws InvalidSettingsFormException */
 	public function registerForm(
 		string $appId,
 		array $formScheme,
@@ -46,7 +48,7 @@ class SettingsService {
 				'appId' => $appId,
 				'reason' => $error,
 			]);
-			return null;
+			throw new InvalidSettingsFormException($error);
 		}
 		$formId = $formScheme['id'];
 		try {
@@ -57,7 +59,7 @@ class SettingsService {
 					'appId' => $appId,
 					'formId' => $formId,
 				] + $conflict);
-				return null;
+				throw new InvalidSettingsFormException('Field IDs must be unique across forms of the same ExApp');
 			}
 			$newSettingsForm = new SettingsForm([
 				'appid' => $appId,

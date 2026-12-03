@@ -47,13 +47,15 @@ class SettingsFormValidatorTest extends TestCase {
 			// Rejected: form
 			'no id' => [self::without('id'), 'id must be a non-empty string'],
 			'empty id' => [self::with(['id' => '']), 'id must be a non-empty string'],
-			'form id with space' => [self::with(['id' => 'two words']), 'id must be usable in a CSS ID selector'],
+			'form id with dot' => [self::with(['id' => 'settings.general']), null],
 			'no section id' => [self::without('section_id'), 'section_id must be a non-empty string'],
 			'no section type' => [self::without('section_type'), 'section_type must be admin or personal'],
 			'unknown section type' => [self::with(['section_type' => 'administrator']), 'section_type must be admin or personal'],
 			'no title' => [self::without('title'), 'title must be a string'],
-			'no priority' => [self::without('priority'), 'priority must be an integer'],
-			'priority as string' => [self::with(['priority' => '50']), 'priority must be an integer'],
+			'no priority' => [self::without('priority'), null],
+			'zero priority' => [self::with(['priority' => 0]), null],
+			'null priority' => [self::with(['priority' => null]), 'priority must be an integer when provided'],
+			'priority as string' => [self::with(['priority' => '50']), 'priority must be an integer when provided'],
 			'fields not a list' => [self::with(['fields' => ['first' => self::FORM['fields'][0]]]), 'fields must be a list'],
 			'duplicate field id' => [self::with(['fields' => [self::FORM['fields'][0], self::FORM['fields'][0]]]), 'fields[1].id must be unique'],
 
@@ -90,7 +92,8 @@ class SettingsFormValidatorTest extends TestCase {
 			['multi-checkbox', '', true],
 			['multi-checkbox', ['first' => false], true],
 			['multi-checkbox', '{}', true],
-			['multi-checkbox', [], false],
+			['multi-checkbox', [], true],
+			['multi-checkbox', '[]', false],
 			['multi-checkbox', 'false', false],
 		];
 	}

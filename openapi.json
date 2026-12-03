@@ -4726,7 +4726,7 @@
                         }
                     },
                     "400": {
-                        "description": "Settings form could not be registered",
+                        "description": "Settings form could not be registered; validation failures include a reason in the OCS message",
                         "content": {
                             "application/json": {
                                 "schema": {
