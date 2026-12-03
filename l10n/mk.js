@@ -43,6 +43,7 @@ OC.L10N.register(
     "Results from other categories" : "Резултати од други категории",
     "_Update_::_Update all_" : ["Ажурирај","Ажурирај ги сите"],
     "Type" : "Вид",
+    "Display Name" : "Име и презиме",
     "Network" : "Мрежа",
     "by {author}\n{license}" : "од {author}\n{license}",
     "Your apps" : "Ваши апликации",
