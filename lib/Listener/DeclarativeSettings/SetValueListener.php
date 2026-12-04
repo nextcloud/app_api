@@ -14,6 +14,7 @@ use OCA\AppAPI\Service\ExAppPreferenceService;
 use OCA\AppAPI\Service\UI\SettingsService;
 use OCP\EventDispatcher\Event;
 use OCP\EventDispatcher\IEventListener;
+use OCP\IGroupManager;
 use OCP\Security\ICrypto;
 use OCP\Settings\DeclarativeSettingsTypes;
 use OCP\Settings\Events\DeclarativeSettingsSetValueEvent;
@@ -29,6 +30,7 @@ class SetValueListener implements IEventListener {
 		private readonly ExAppConfigService $configService,
 		private readonly ICrypto $crypto,
 		private readonly LoggerInterface $logger,
+		private readonly IGroupManager $groupManager,
 	) {
 	}
 
@@ -37,12 +39,16 @@ class SetValueListener implements IEventListener {
 			return;
 		}
 
+		// Nextcloud checked the user's access by the field id alone, so the field must be in this form and an admin form needs an admin
 		$settingsForm = $this->service->getForm($event->getApp(), $event->getFormId());
-		if ($settingsForm === null) {
+		$field = $settingsForm?->getSchemaField($event->getFieldId());
+		if ($settingsForm === null || $field === null) {
 			return;
 		}
 		$formSchema = $settingsForm->getScheme();
-		$field = $settingsForm->getSchemaField($event->getFieldId());
+		if ($formSchema['section_type'] === DeclarativeSettingsTypes::SECTION_TYPE_ADMIN && !$this->groupManager->isAdmin($event->getUser()->getUID())) {
+			return;
+		}
 		$isSensitive = isset($field['sensitive']) && $field['sensitive'] === true;
 		$value = $event->getValue();
 		if ($isSensitive) {
