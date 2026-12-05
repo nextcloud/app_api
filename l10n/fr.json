@@ -170,6 +170,7 @@
     "Select the daemon deploy method" : "Sélectionner la méthode de déploiement du démon",
     "HaRP host" : "Hôte HaRP",
     "Daemon host" : "Hôte du Deamon",
+    "The HaRP shared key must be at least 12 characters long" : "La clé partagée HaRP doit contenir au moins 12 caractères",
     "Set this daemon as the default one" : "Définir ce démon comme démon par défaut",
     "Set as the default daemon" : "Définir comme démon par défaut",
     "Enable HTTPS" : "Activer HTTPS",
