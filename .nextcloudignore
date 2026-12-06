@@ -25,6 +25,7 @@
 /node_modules
 /psalm.xml
 /README.md
+/REUSE.toml
 /screenshots
 /src
 /stylelint.config.js
