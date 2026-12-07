@@ -2,6 +2,7 @@ OC.L10N.register(
     "app_api",
     {
     "Daemon config not found" : "Configuration du démon introuvable",
+    "Docker Socket Proxy daemons are no longer supported, use a HaRP daemon." : "Les démons Docker Socket Proxy ne sont plus pris en charge, utilisez un démon HaRP.",
     "Error starting install of ExApp" : "Erreur lors du démarrage de l'installation d'ExApp",
     "ExApp failed to register, check the NC logs" : "ExApp n'a pas réussi à s'enregistrer, vérifiez les logs NC",
     "ExApp not found, failed to get status" : "ExApp introuvable, échec d'obtention du statut",
@@ -12,6 +13,7 @@ OC.L10N.register(
     "Failed to enable ExApp" : "Échec de l'activation d'ExApp",
     "Failed to disable ExApp" : "Échec de la désactivation d'ExApp",
     "Could not update ExApp" : "Impossible de mettre à jour ExApp",
+    "Docker Socket Proxy daemons are no longer supported. To move the ExApp, uninstall it keeping its data and install it on a HaRP daemon on the same Docker host, as described in %s" : "Les démons Docker Socket Proxy ne sont plus pris en charge. Pour déplacer l'ExApp, désinstallez-la en conservant ses données puis installez-la sur un démon HaRP sur le même hôte Docker, comme décrit dans %s",
     "Error starting update of ExApp" : "Erreur lors du démarrage de la mise à jour d'ExApp",
     "Could not perform update of ExApp" : "Impossible d'effectuer la mise à jour d'ExApp",
     "ExApp not found, failed to get logs" : "ExApp introuvable, échec d'obtention des logs",
@@ -27,6 +29,7 @@ OC.L10N.register(
     "AppAPI deploy daemon" : "Démon de déploiement d'AppAPI",
     "AppAPI default deploy daemon is not set. Please register a default deploy daemon in the settings to install External Apps (Ex-Apps)." : "Le démon de déploiement AppAPI par défaut n’est pas défini. Veuillez enregistrer un démon de déploiement par défaut.",
     "AppAPI default deploy daemon \"%s\" is not accessible. Please check the daemon configuration." : "Le démon de déploiement AppAPI par défaut « %s » n’est pas accessible. Veuillez vérifier la configuration du démon.",
+    "Docker Socket Proxy daemons are no longer supported: %s. Uninstall their ExApps keeping the data, install them on a HaRP daemon on the same Docker host, then remove these daemons." : "Les démons Docker Socket Proxy ne sont plus pris en charge : %s. Désinstallez leurs ExApps en conservant les données, installez-les sur un démon HaRP sur le même hôte Docker puis supprimez ces démons.",
     "External Apps (Errors)" : "Applications externes (erreurs)",
     "External Apps (Warnings)" : "Applications externes (avertissements)",
     "AppAPI HaRP version check" : "Vérification de la version de HaRP pour AppAPI",
