@@ -12,6 +12,7 @@ namespace OCA\AppAPI\BackgroundJob;
 use OCA\AppAPI\AppInfo\Application;
 use OCA\AppAPI\Db\ExAppMapper;
 use OCA\AppAPI\Service\AppAPIService;
+use OCA\AppAPI\Service\ExAppService;
 use OCP\AppFramework\Utility\ITimeFactory;
 use OCP\BackgroundJob\TimedJob;
 use OCP\DB\Exception;
@@ -24,6 +25,7 @@ class ExAppInitStatusCheckJob extends TimedJob {
 		ITimeFactory                   $time,
 		private readonly ExAppMapper   $mapper,
 		private readonly AppAPIService $service,
+		private readonly ExAppService  $exAppService,
 		private readonly IAppConfig    $appConfig,
 	) {
 		parent::__construct($time);
@@ -32,13 +34,23 @@ class ExAppInitStatusCheckJob extends TimedJob {
 	}
 
 	protected function run($argument): void {
-		// Iterate over all ExApp and check for status.init_start_time if it is older than init_timeout minutes
-		// set status.progress=0 and status.error message with timeout error
+		// Set a timeout error on ExApps whose deployment runs longer than deploy_timeout minutes
+		// or whose initialization runs longer than init_timeout minutes
 		try {
 			$exApps = $this->mapper->findAll();
+			$now = $this->time->getTime();
+			$deployTimeoutMinutes = intval($this->appConfig->getValueString(Application::APP_ID, 'deploy_timeout', '90', lazy: true));
 			$initTimeoutMinutesSetting = intval($this->appConfig->getValueString(Application::APP_ID, 'init_timeout', '40', lazy: true));
 			foreach ($exApps as $exApp) {
 				$status = $exApp->getStatus();
+				if (in_array($status['action'] ?? '', ['deploy', 'healthcheck'], true) && isset($status['deploy_start_time'])
+					&& empty($status['error']) && $now >= $status['deploy_start_time'] + $deployTimeoutMinutes * 60) {
+					// a failing deployment sets its own error, so this one was interrupted
+					$this->exAppService->setAppDeployProgress(
+						$exApp, 0, sprintf('ExApp %s deployment timed out (%dm)', $exApp->getAppid(), $deployTimeoutMinutes)
+					);
+					continue;
+				}
 				if (isset($status['init']) && $status['init'] !== 100) {
 					if (!isset($status['init_start_time'])) {
 						continue;
@@ -48,7 +60,7 @@ class ExAppInitStatusCheckJob extends TimedJob {
 					} else {
 						$initTimeoutSeconds = (int) ($initTimeoutMinutesSetting * 60);
 					}
-					if ((time() >= ($status['init_start_time'] + $initTimeoutSeconds)) && (empty($status['error']))) {
+					if (($now >= ($status['init_start_time'] + $initTimeoutSeconds)) && (empty($status['error']))) {
 						$this->service->setAppInitProgress(
 							$exApp, 0, sprintf('ExApp %s initialization timed out (%sm)', $exApp->getAppid(), $initTimeoutSeconds)
 						);
