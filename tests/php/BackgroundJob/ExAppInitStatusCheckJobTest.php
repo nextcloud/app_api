@@ -47,8 +47,8 @@ class ExAppInitStatusCheckJobTest extends TestCase {
 		$time = $this->createMock(ITimeFactory::class);
 		$time->method('getTime')->willReturn(self::NOW);
 		$appConfig = $this->createMock(IAppConfig::class);
-		$appConfig->method('getValueString')
-			->willReturnCallback(fn (string $app, string $key, string $default): string => $this->config[$key] ?? $default);
+		$appConfig->method('getAllValues')
+			->willReturnCallback(fn (string $app, string $prefix): array => array_intersect_key($this->config, [$prefix => true]));
 
 		$job = new ExAppInitStatusCheckJob($time, $this->mapper, $this->service, $this->exAppService, $appConfig);
 		(new ReflectionMethod($job, 'run'))->invoke($job, null);
@@ -91,6 +91,31 @@ class ExAppInitStatusCheckJobTest extends TestCase {
 		$this->exAppService->expects(self::never())->method('setAppDeployProgress');
 
 		$this->runJob(['deploy' => 0, 'init' => 0, 'action' => 'deploy', 'type' => 'install', 'error' => '', 'deploy_start_time' => self::NOW - 179 * 60]);
+	}
+
+	public static function invalidTimeouts(): array {
+		return [
+			'zero' => ['0'],
+			'negative' => ['-5'],
+			'not a number' => ['abc'],
+			'empty' => [''],
+		];
+	}
+
+	#[DataProvider('invalidTimeouts')]
+	public function testInvalidDeployTimeoutUsesTheDefault(string $value): void {
+		$this->config['deploy_timeout'] = $value;
+		$this->exAppService->expects(self::never())->method('setAppDeployProgress');
+
+		$this->runJob(['deploy' => 0, 'init' => 0, 'action' => 'deploy', 'type' => 'install', 'error' => '', 'deploy_start_time' => self::NOW - 89 * 60]);
+	}
+
+	public function testInvalidInitTimeoutUsesTheDefault(): void {
+		$this->config['init_timeout'] = '0';
+		$this->service->expects(self::never())->method('setAppInitProgress');
+
+		$this->runJob(['deploy' => 100, 'init' => 50, 'action' => 'init', 'type' => 'install', 'error' => '',
+			'deploy_start_time' => self::NOW - 86400, 'init_start_time' => self::NOW - 39 * 60]);
 	}
 
 	public function testInitializationPastTheTimeoutStillGetsAnError(): void {
