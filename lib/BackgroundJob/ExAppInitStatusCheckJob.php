@@ -39,8 +39,8 @@ class ExAppInitStatusCheckJob extends TimedJob {
 		try {
 			$exApps = $this->mapper->findAll();
 			$now = $this->time->getTime();
-			$deployTimeoutMinutes = intval($this->appConfig->getValueString(Application::APP_ID, 'deploy_timeout', '90', lazy: true));
-			$initTimeoutMinutesSetting = intval($this->appConfig->getValueString(Application::APP_ID, 'init_timeout', '40', lazy: true));
+			$deployTimeoutMinutes = $this->getTimeoutMinutes('deploy_timeout', 90);
+			$initTimeoutMinutesSetting = $this->getTimeoutMinutes('init_timeout', 40);
 			foreach ($exApps as $exApp) {
 				$status = $exApp->getStatus();
 				if (in_array($status['action'] ?? '', ['deploy', 'healthcheck'], true) && isset($status['deploy_start_time'])
@@ -69,5 +69,11 @@ class ExAppInitStatusCheckJob extends TimedJob {
 			}
 		} catch (Exception) {
 		}
+	}
+
+	private function getTimeoutMinutes(string $key, int $default): int {
+		// getAllValues returns the value whatever type it was stored with, getValueString throws for a typed one
+		$minutes = intval($this->appConfig->getAllValues(Application::APP_ID, $key)[$key] ?? $default);
+		return $minutes > 0 ? $minutes : $default;
 	}
 }
