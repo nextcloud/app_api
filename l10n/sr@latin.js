@@ -12,6 +12,7 @@ OC.L10N.register(
     "Save" : "Sačuvaj",
     "Update to {version}" : "Ažuriraj na verziju {version}",
     "Report a bug" : "Prijavi grešku",
+    "Icon" : "Ikona",
     "Version" : "Verzija",
     "Type" : "Tip",
     "Documentation" : "Dokumentacija",
