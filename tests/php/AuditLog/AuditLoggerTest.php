@@ -73,6 +73,15 @@ class AuditLoggerTest extends TestCase {
 		(new AuditLogger($eventDispatcher))->logForExApp('test_app', 'test_app.item.created', '{appId} is 100%% %s', ['item' => '{params}']);
 	}
 
+	public function testLogForExAppAcceptsEntriesAtTheSizeLimits(): void {
+		$eventDispatcher = $this->createMock(IEventDispatcher::class);
+		$eventDispatcher->expects(self::once())->method('dispatchTyped');
+
+		$parameters = array_fill_keys(array_map(static fn (int $i): string => 'p' . $i, range(1, 32)), 'a');
+		$parameters['p1'] = str_repeat('ä', 4096);
+		(new AuditLogger($eventDispatcher))->logForExApp('test_app', 'test_app.item.created', str_repeat('a', 4094) . '%s', $parameters);
+	}
+
 	public static function dataInvalidExAppEntries(): array {
 		return [
 			'empty app ID' => ['', 'test_app.item.created', 'Created', []],
@@ -89,6 +98,9 @@ class AuditLoggerTest extends TestCase {
 			'padding character' => ['test_app', 'test_app.item.created', "%'{5s", ['item' => 'a']],
 			'numbered argument' => ['test_app', 'test_app.item.created', '%1$s', ['item' => 'a']],
 			'trailing percent' => ['test_app', 'test_app.item.created', 'Created %s 100%', ['item' => 'a']],
+			'message too long' => ['test_app', 'test_app.item.created', str_repeat('a', 4097), []],
+			'parameter too long' => ['test_app', 'test_app.item.created', 'Created %s', ['item' => str_repeat('a', 4097)]],
+			'too many parameters' => ['test_app', 'test_app.item.created', 'Created', array_fill_keys(array_map(static fn (int $i): string => 'p' . $i, range(1, 33)), 'a')],
 		];
 	}
 

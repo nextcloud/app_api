@@ -17,6 +17,14 @@ use OCP\Log\Audit\CriticalActionPerformedEvent;
  * Writes entries to the admin audit log
  */
 class AuditLogger {
+	/**
+	 * Longest message and string parameter an ExApp may send, same limit as for other text from ExApps.
+	 * It's considered separately for messages and parameters' texts.
+	 */
+	private const EX_APP_MAX_TEXT_LENGTH = 4096;
+	private const EX_APP_MAX_KEY_LENGTH = 128;
+	private const EX_APP_MAX_PARAMETERS = 32;
+
 	public function __construct(
 		private readonly IEventDispatcher $eventDispatcher,
 	) {
@@ -36,7 +44,7 @@ class AuditLogger {
 	 * @param string $operation operation in the form `<appId>.entity.action`, the first part being the ID of the ExApp
 	 * @param string $message message with a `%s` placeholder for each of the first parameters; `%%` writes a `%`, other directives are rejected
 	 * @param array<string, scalar|null> $parameters named values for the placeholders of $message, in order, optionally followed by more context
-	 * @throws InvalidArgumentException if the app ID is empty, the operation does not start with the app ID or is not in the form `<appId>.entity.action`, a parameter is not a scalar or null, or the message has a directive other than `%s` and `%%` or more placeholders than parameters
+	 * @throws InvalidArgumentException if the app ID is empty, the operation does not start with the app ID or is not in the form `<appId>.entity.action`, a parameter is not a scalar or null, the message or a string parameter is longer than 4096 characters, there are more than 32 parameters, or any parameter key is longer than 128 characters, or the message has a directive other than `%s` and `%%` or more placeholders than parameters
 	 */
 	public function logForExApp(string $appId, string $operation, string $message, array $parameters = []): void {
 		if ($appId === '') {
@@ -48,9 +56,21 @@ class AuditLogger {
 		if (array_key_exists('appId', $parameters)) {
 			throw new InvalidArgumentException('Parameter appId is reserved');
 		}
+		if (count($parameters) > self::EX_APP_MAX_PARAMETERS) {
+			throw new InvalidArgumentException(sprintf('At most %d parameters are allowed', self::EX_APP_MAX_PARAMETERS));
+		}
+		if (mb_strlen($message) > self::EX_APP_MAX_TEXT_LENGTH) {
+			throw new InvalidArgumentException(sprintf('Message must not be longer than %d characters', self::EX_APP_MAX_TEXT_LENGTH));
+		}
 		foreach ($parameters as $name => $value) {
 			if (!is_string($name) || ($value !== null && !is_scalar($value))) {
 				throw new InvalidArgumentException('Parameters must be named and be scalars or null');
+			}
+			if (mb_strlen($name) > self::EX_APP_MAX_KEY_LENGTH) {
+				throw new InvalidArgumentException(sprintf('Parameter name %s... must not be longer than %d characters', mb_substr($name, 0, self::EX_APP_MAX_KEY_LENGTH - 1), self::EX_APP_MAX_KEY_LENGTH));
+			}
+			if (is_string($value) && mb_strlen($value) > self::EX_APP_MAX_TEXT_LENGTH) {
+				throw new InvalidArgumentException(sprintf('Parameter %s must not be longer than %d characters', $name, self::EX_APP_MAX_TEXT_LENGTH));
 			}
 		}
 		// Directives like `%c` or `%1073741824s` would write braces past the escaping or exhaust the memory
