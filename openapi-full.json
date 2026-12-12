@@ -6577,13 +6577,13 @@
                                     "mime": {
                                         "type": "string",
                                         "default": "file",
-                                        "description": "Mimetype the action applies to"
+                                        "description": "Mimetypes the action applies to, comma-separated: 'file' matches every file (not folders), any other value matches files whose mimetype contains it"
                                     },
                                     "permissions": {
                                         "type": "integer",
                                         "format": "int64",
                                         "default": 31,
-                                        "description": "Required permissions on the file"
+                                        "description": "Permissions on the file, any of which shows the action (0 = always)"
                                     },
                                     "order": {
                                         "type": "integer",
@@ -6929,13 +6929,13 @@
                                     "mime": {
                                         "type": "string",
                                         "default": "file",
-                                        "description": "Mimetype the action applies to"
+                                        "description": "Mimetypes the action applies to, comma-separated: 'file' matches every file (not folders), any other value matches files whose mimetype contains it"
                                     },
                                     "permissions": {
                                         "type": "integer",
                                         "format": "int64",
                                         "default": 31,
-                                        "description": "Required permissions on the file"
+                                        "description": "Permissions on the file, any of which shows the action (0 = always)"
                                     },
                                     "order": {
                                         "type": "integer",

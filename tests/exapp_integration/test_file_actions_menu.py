@@ -14,6 +14,8 @@ drives a real browser through the Files UI to assert the entry is visible.
 
 from __future__ import annotations
 
+from contextlib import ExitStack
+
 import requests
 from playwright.sync_api import Page, expect
 
@@ -100,3 +102,69 @@ def test_file_action_visible_in_files_menu(
     finally:
         _webdav_delete(nextcloud_url, user, password, TEST_FILE_NAME)
         _ocs_unregister_file_action(client)
+
+
+DEFAULT_ACTION_NAME = "test_appapi_fileaction_default_mime"
+DEFAULT_ACTION_DISPLAY = "AppAPI Integration FileAction Default Mime"
+TEST_FOLDER_NAME = "test_appapi_fileaction_folder"
+
+
+def _open_actions_menu(page: Page, row_name: str) -> None:
+    row = page.locator(f'[data-cy-files-list-row-name="{row_name}"]').first
+    row.wait_for(state="visible", timeout=15_000)
+    row.get_by_role("button", name="Actions").click()
+
+
+def test_file_action_without_mime_shows_on_files_only(
+    client: AppAPIClient,
+    logged_in_page: Page,
+    nextcloud_url: str,
+    admin_credentials: tuple[str, str],
+) -> None:
+    """Regression for https://github.com/nextcloud/app_api/issues/1253: an action
+    registered without `mime` (documented default: "file") must show on every
+    file, but not on folders."""
+    user, password = admin_credentials
+
+    # Every cleanup step runs, in reverse order, even if setup or an earlier step fails.
+    with ExitStack() as cleanup:
+        cleanup.callback(
+            client.request,
+            "DELETE",
+            "/ocs/v1.php/apps/app_api/api/v1/ui/files-actions-menu",
+            json={"name": DEFAULT_ACTION_NAME},
+        )
+        cleanup.callback(_webdav_delete, nextcloud_url, user, password, TEST_FOLDER_NAME)
+        cleanup.callback(_webdav_delete, nextcloud_url, user, password, TEST_FILE_NAME)
+
+        r = client.request(
+            "POST",
+            "/ocs/v1.php/apps/app_api/api/v2/ui/files-actions-menu",
+            json={
+                "name": DEFAULT_ACTION_NAME,
+                "displayName": DEFAULT_ACTION_DISPLAY,
+                "actionHandler": "/file-action",
+            },
+        )
+        assert r.status_code == 200, f"register OCS call failed: {r.status_code} {r.text}"
+        _webdav_put(nextcloud_url, user, password, TEST_FILE_NAME, b"hello 1253")
+        r = requests.request(
+            "MKCOL",
+            f"{nextcloud_url}/remote.php/dav/files/{user}/{TEST_FOLDER_NAME}",
+            auth=(user, password),
+            timeout=30,
+        )
+        assert r.status_code == 201, f"WebDAV MKCOL failed: {r.status_code} {r.text}"
+
+        page = logged_in_page
+        page.goto(f"{nextcloud_url}/index.php/apps/files/files")
+        menu_item = page.get_by_role("menuitem", name=DEFAULT_ACTION_DISPLAY)
+
+        _open_actions_menu(page, TEST_FILE_NAME)
+        expect(menu_item).to_be_visible(timeout=5_000)
+        page.keyboard.press("Escape")
+
+        _open_actions_menu(page, TEST_FOLDER_NAME)
+        # Wait for the menu to open before asserting the entry is absent.
+        expect(page.get_by_role("menuitem").first).to_be_visible(timeout=5_000)
+        expect(menu_item).to_have_count(0)

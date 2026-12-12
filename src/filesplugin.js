@@ -6,7 +6,7 @@
 import axios from '@nextcloud/axios'
 import { generateUrl } from '@nextcloud/router'
 import { loadState } from '@nextcloud/initial-state'
-import { registerFileAction } from '@nextcloud/files'
+import { FileType, registerFileAction } from '@nextcloud/files'
 import { getCurrentUser } from '@nextcloud/auth'
 import { translate as t } from '@nextcloud/l10n'
 
@@ -70,12 +70,20 @@ export function themeInlineSvg(svg) {
 	}
 }
 
-export function mimeMatches(nodeMime, configuredMime) {
-	// configuredMime may be e.g. "video" or "image/jpeg" or "image/jpeg, image/png"
+export function mimeMatches(node, configuredMime) {
+	// configuredMime may be e.g. "video" or "image/jpeg" or "image/jpeg, image/png".
+	// "file", the documented default, stands for every file (not folders).
 	return configuredMime.split(',')
 		.map((m) => m.trim())
 		.filter(Boolean)
-		.some((m) => nodeMime.includes(m))
+		.some((m) => (m === 'file' ? node.type === FileType.File : node.mime.includes(m)))
+}
+
+export function permissionsMatch(nodePermissions, requiredPermissions) {
+	// Shown when the user has any of the required permissions, as in the legacy Files API:
+	// the default 31 must keep matching files the user does not fully control, e.g. read-only shares.
+	const required = Number(requiredPermissions)
+	return required === 0 || (nodePermissions & required) !== 0
 }
 
 export function generateAppAPIProxyUrl(appId, route) {
@@ -146,7 +154,8 @@ export function registerFileAction33(fileAction, iconProvider) {
 			if (!nodes || nodes.length === 0) {
 				return false
 			}
-			return nodes.every((node) => mimeMatches(node.mime, fileAction.mime))
+			return nodes.every((node) => mimeMatches(node, fileAction.mime)
+				&& permissionsMatch(node.permissions, fileAction.permissions))
 		},
 
 		exec: async ({ nodes }) => execSingle(nodes[0]),

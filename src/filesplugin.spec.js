@@ -5,7 +5,7 @@
 
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import axios from '@nextcloud/axios'
-import { registerFileAction } from '@nextcloud/files'
+import { FileType, Permission, registerFileAction } from '@nextcloud/files'
 import {
 	buildNodeInfo,
 	generateAppAPIProxyUrl,
@@ -14,6 +14,7 @@ import {
 	loadExAppInlineSvgIcon,
 	loadStaticAppAPIInlineSvgIcon,
 	mimeMatches,
+	permissionsMatch,
 	registerFileAction33,
 	themeInlineSvg,
 } from './filesplugin.js'
@@ -38,7 +39,8 @@ vi.mock('@nextcloud/auth', () => ({
 	getCurrentUser: vi.fn(() => ({ uid: 'testuser' })),
 }))
 
-vi.mock('@nextcloud/files', () => ({
+vi.mock('@nextcloud/files', async (importOriginal) => ({
+	...(await importOriginal()),
 	registerFileAction: vi.fn(),
 }))
 
@@ -46,37 +48,98 @@ vi.mock('@nextcloud/l10n', () => ({
 	translate: vi.fn((app, text) => text),
 }))
 
+// Files shared with the user without re-sharing: read, update, write and delete, but not share.
+const SHARED_EDITABLE = Permission.ALL & ~Permission.SHARE
+
+const file = (mime) => ({ type: FileType.File, mime })
+const folder = { type: FileType.Folder, mime: 'httpd/unix-directory' }
+
 describe('mimeMatches', () => {
 	it('matches exact MIME type', () => {
-		expect(mimeMatches('image/jpeg', 'image/jpeg')).toBe(true)
+		expect(mimeMatches(file('image/jpeg'), 'image/jpeg')).toBe(true)
 	})
 
 	it('matches partial MIME (top-level type)', () => {
-		expect(mimeMatches('image/jpeg', 'image')).toBe(true)
+		expect(mimeMatches(file('image/jpeg'), 'image')).toBe(true)
 	})
 
 	it('does not match unrelated MIME type', () => {
-		expect(mimeMatches('image/jpeg', 'video/mp4')).toBe(false)
+		expect(mimeMatches(file('image/jpeg'), 'video/mp4')).toBe(false)
 	})
 
 	it('matches one of multiple comma-separated types', () => {
-		expect(mimeMatches('image/png', 'image/jpeg, image/png')).toBe(true)
+		expect(mimeMatches(file('image/png'), 'image/jpeg, image/png')).toBe(true)
 	})
 
 	it('does not match any in comma-separated list', () => {
-		expect(mimeMatches('application/pdf', 'image/jpeg, image/png')).toBe(false)
+		expect(mimeMatches(file('application/pdf'), 'image/jpeg, image/png')).toBe(false)
 	})
 
 	it('handles extra whitespace in comma-separated list', () => {
-		expect(mimeMatches('video/mp4', '  video/mp4 ,  image/png  ')).toBe(true)
+		expect(mimeMatches(file('video/mp4'), '  video/mp4 ,  image/png  ')).toBe(true)
 	})
 
 	it('handles trailing comma', () => {
-		expect(mimeMatches('image/jpeg', 'image/jpeg,')).toBe(true)
+		expect(mimeMatches(file('image/jpeg'), 'image/jpeg,')).toBe(true)
 	})
 
 	it('matches broad category against specific mime', () => {
-		expect(mimeMatches('video/mp4', 'video')).toBe(true)
+		expect(mimeMatches(file('video/mp4'), 'video')).toBe(true)
+	})
+
+	it('keeps matching values contained in the mime type', () => {
+		// Existing ExApps may register values like "pdf" that only work as a substring.
+		expect(mimeMatches(file('application/pdf'), 'pdf')).toBe(true)
+	})
+
+	it('matches every file for "file", the documented default', () => {
+		expect(mimeMatches(file('text/plain'), 'file')).toBe(true)
+		expect(mimeMatches(file('application/octet-stream'), 'file')).toBe(true)
+	})
+
+	it('does not match folders for "file"', () => {
+		expect(mimeMatches(folder, 'file')).toBe(false)
+	})
+
+	it('matches "file" as one value of a comma-separated list', () => {
+		expect(mimeMatches(file('text/plain'), 'image, file')).toBe(true)
+		expect(mimeMatches(folder, 'image, file')).toBe(false)
+	})
+
+	it('matches folders by their mime type', () => {
+		expect(mimeMatches(folder, 'httpd/unix-directory')).toBe(true)
+	})
+})
+
+describe('permissionsMatch', () => {
+	it('matches when the user has the required permission', () => {
+		expect(permissionsMatch(Permission.ALL, Permission.DELETE)).toBe(true)
+	})
+
+	it('does not match when the user lacks the required permission', () => {
+		expect(permissionsMatch(Permission.READ, Permission.DELETE)).toBe(false)
+	})
+
+	it('matches the default ALL also on files the user does not fully control', () => {
+		// Requiring all bits would hide every action with the default on read-only shares and
+		// on shares without re-share permission.
+		expect(permissionsMatch(Permission.ALL, Permission.ALL)).toBe(true)
+		expect(permissionsMatch(SHARED_EDITABLE, Permission.ALL)).toBe(true)
+		expect(permissionsMatch(Permission.READ, Permission.ALL)).toBe(true)
+	})
+
+	it('matches when the user has any one of several required permissions', () => {
+		expect(permissionsMatch(Permission.READ | Permission.UPDATE, Permission.UPDATE | Permission.DELETE)).toBe(true)
+		expect(permissionsMatch(Permission.READ, Permission.UPDATE | Permission.DELETE)).toBe(false)
+	})
+
+	it('always matches when nothing is required', () => {
+		expect(permissionsMatch(Permission.NONE, Permission.NONE)).toBe(true)
+	})
+
+	it('accepts the required permissions as a string, as stored by AppAPI', () => {
+		expect(permissionsMatch(Permission.ALL, String(Permission.DELETE))).toBe(true)
+		expect(permissionsMatch(Permission.READ, String(Permission.DELETE))).toBe(false)
 	})
 })
 
@@ -397,6 +460,7 @@ describe('registerFileAction33', () => {
 				name: 'test',
 				display_name: 'Test',
 				mime: 'image/jpeg',
+				permissions: String(Permission.ALL),
 				order: 0,
 			})
 
@@ -414,6 +478,54 @@ describe('registerFileAction33', () => {
 			})
 
 			expect(action.enabled({ nodes: [mockNode] })).toBe(false)
+		})
+
+		describe('the two actions from issue #1253', () => {
+			// As AppAPI stores them: the documented defaults, permissions as a string.
+			const noMime = {
+				appid: 'testapp',
+				action_handler: 'action',
+				name: 'no_mime',
+				display_name: 'No mime',
+				mime: 'file',
+				permissions: String(Permission.ALL),
+				order: 0,
+			}
+			const textDelete = {
+				...noMime,
+				name: 'text_delete',
+				display_name: 'Text, delete',
+				mime: 'text',
+				permissions: String(Permission.DELETE),
+			}
+			const ownText = { ...mockNode, mime: 'text/plain', permissions: Permission.ALL }
+			const readOnlyText = { ...ownText, fileid: 44, permissions: Permission.READ }
+			const ownFolder = { ...mockNode, fileid: 45, type: FileType.Folder, mime: 'httpd/unix-directory', permissions: Permission.ALL }
+
+			it('shows the action without mime on every file, also read-only ones', () => {
+				const action = getRegisteredAction(noMime)
+				expect(action.enabled({ nodes: [ownText] })).toBe(true)
+				expect(action.enabled({ nodes: [readOnlyText] })).toBe(true)
+				expect(action.enabled({ nodes: [mockNode] })).toBe(true)
+			})
+
+			it('does not show the action without mime on folders', () => {
+				const action = getRegisteredAction(noMime)
+				expect(action.enabled({ nodes: [ownFolder] })).toBe(false)
+			})
+
+			it('shows the delete action only on text files the user may delete', () => {
+				const action = getRegisteredAction(textDelete)
+				expect(action.enabled({ nodes: [ownText] })).toBe(true)
+				expect(action.enabled({ nodes: [readOnlyText] })).toBe(false)
+				expect(action.enabled({ nodes: [mockNode] })).toBe(false)
+			})
+
+			it('requires every selected file to match', () => {
+				const action = getRegisteredAction(textDelete)
+				expect(action.enabled({ nodes: [ownText, { ...ownText, fileid: 46 }] })).toBe(true)
+				expect(action.enabled({ nodes: [ownText, readOnlyText] })).toBe(false)
+			})
 		})
 
 		it('does not set default when default_action is missing', () => {
