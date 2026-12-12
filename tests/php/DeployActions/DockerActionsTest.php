@@ -9,8 +9,13 @@ declare(strict_types=1);
 
 namespace OCA\AppAPI\Tests\php\DeployActions;
 
+use GuzzleHttp\Client;
+use GuzzleHttp\Handler\MockHandler;
+use GuzzleHttp\HandlerStack;
+use GuzzleHttp\Psr7\Response;
 use OCA\AppAPI\AppInfo\Application;
 use OCA\AppAPI\Db\DaemonConfig;
+use OCA\AppAPI\Db\ExApp;
 use OCA\AppAPI\DeployActions\DockerActions;
 use OCA\AppAPI\Service\AppAPICommonService;
 use OCA\AppAPI\Service\ExAppDeployOptionsService;
@@ -55,6 +60,16 @@ class DockerActionsTest extends TestCase {
 			$crypto,
 			$this->createMock(ExAppDeployOptionsService::class),
 		);
+	}
+
+	public function testPullImageReportsStreamErrorAfterHttpSuccess(): void {
+		$body = '{"status":"Pulling fs layer","id":"abc"}' . "\n"
+			. '{"errorDetail":{"message":"pull denied"},"error":"pull denied"}' . "\n";
+		$handler = new MockHandler([new Response(200, [], $body)]);
+		$client = new Client(['handler' => HandlerStack::create($handler)]);
+		(new ReflectionProperty(DockerActions::class, 'guzzleClient'))->setValue($this->dockerActions, $client);
+
+		self::assertSame('pull denied', $this->dockerActions->pullImageInternal('http://localhost', new ExApp(), 0, 94, 'test/app'));
 	}
 
 	public function testGetDockerApiVersionReturnsDefaultWhenNoConfigSet(): void {
