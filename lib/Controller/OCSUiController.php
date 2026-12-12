@@ -56,8 +56,8 @@ class OCSUiController extends OCSController {
 	 * @param string $displayName Human-readable display name
 	 * @param string $actionHandler Handler route called when the action is triggered
 	 * @param string $icon Icon to display next to the action
-	 * @param string $mime Mimetype the action applies to
-	 * @param int $permissions Required permissions on the file
+	 * @param string $mime Mimetypes the action applies to, comma-separated: 'file' matches every file (not folders), any other value matches files whose mimetype contains it
+	 * @param int $permissions Permissions on the file, any of which shows the action (0 = always)
 	 * @param int $order Ordering of the action in the menu
 	 *
 	 * @return DataResponse<Http::STATUS_OK, list<empty>, array{}>
@@ -88,8 +88,8 @@ class OCSUiController extends OCSController {
 	 * @param string $displayName Human-readable display name
 	 * @param string $actionHandler Handler route called when the action is triggered
 	 * @param string $icon Icon to display next to the action
-	 * @param string $mime Mimetype the action applies to
-	 * @param int $permissions Required permissions on the file
+	 * @param string $mime Mimetypes the action applies to, comma-separated: 'file' matches every file (not folders), any other value matches files whose mimetype contains it
+	 * @param int $permissions Permissions on the file, any of which shows the action (0 = always)
 	 * @param int $order Ordering of the action in the menu
 	 * @param string $defaultAction Whether this is the default action: one of '', 'default' or 'hidden'
 	 *
