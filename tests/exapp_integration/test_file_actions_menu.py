@@ -14,6 +14,8 @@ drives a real browser through the Files UI to assert the entry is visible.
 
 from __future__ import annotations
 
+from contextlib import ExitStack
+
 import requests
 from playwright.sync_api import Page, expect
 
@@ -124,25 +126,36 @@ def test_file_action_without_mime_shows_on_files_only(
     file, but not on folders."""
     user, password = admin_credentials
 
-    r = client.request(
-        "POST",
-        "/ocs/v1.php/apps/app_api/api/v2/ui/files-actions-menu",
-        json={
-            "name": DEFAULT_ACTION_NAME,
-            "displayName": DEFAULT_ACTION_DISPLAY,
-            "actionHandler": "/file-action",
-        },
-    )
-    assert r.status_code == 200, f"register OCS call failed: {r.status_code} {r.text}"
-    _webdav_put(nextcloud_url, user, password, TEST_FILE_NAME, b"hello 1253")
-    r = requests.request(
-        "MKCOL",
-        f"{nextcloud_url}/remote.php/dav/files/{user}/{TEST_FOLDER_NAME}",
-        auth=(user, password),
-        timeout=30,
-    )
-    assert r.status_code == 201, f"WebDAV MKCOL failed: {r.status_code} {r.text}"
-    try:
+    # Every cleanup step runs, in reverse order, even if setup or an earlier step fails.
+    with ExitStack() as cleanup:
+        cleanup.callback(
+            client.request,
+            "DELETE",
+            "/ocs/v1.php/apps/app_api/api/v1/ui/files-actions-menu",
+            json={"name": DEFAULT_ACTION_NAME},
+        )
+        cleanup.callback(_webdav_delete, nextcloud_url, user, password, TEST_FOLDER_NAME)
+        cleanup.callback(_webdav_delete, nextcloud_url, user, password, TEST_FILE_NAME)
+
+        r = client.request(
+            "POST",
+            "/ocs/v1.php/apps/app_api/api/v2/ui/files-actions-menu",
+            json={
+                "name": DEFAULT_ACTION_NAME,
+                "displayName": DEFAULT_ACTION_DISPLAY,
+                "actionHandler": "/file-action",
+            },
+        )
+        assert r.status_code == 200, f"register OCS call failed: {r.status_code} {r.text}"
+        _webdav_put(nextcloud_url, user, password, TEST_FILE_NAME, b"hello 1253")
+        r = requests.request(
+            "MKCOL",
+            f"{nextcloud_url}/remote.php/dav/files/{user}/{TEST_FOLDER_NAME}",
+            auth=(user, password),
+            timeout=30,
+        )
+        assert r.status_code == 201, f"WebDAV MKCOL failed: {r.status_code} {r.text}"
+
         page = logged_in_page
         page.goto(f"{nextcloud_url}/index.php/apps/files/files")
         menu_item = page.get_by_role("menuitem", name=DEFAULT_ACTION_DISPLAY)
@@ -155,11 +168,3 @@ def test_file_action_without_mime_shows_on_files_only(
         # Wait for the menu to open before asserting the entry is absent.
         expect(page.get_by_role("menuitem").first).to_be_visible(timeout=5_000)
         expect(menu_item).to_have_count(0)
-    finally:
-        _webdav_delete(nextcloud_url, user, password, TEST_FILE_NAME)
-        _webdav_delete(nextcloud_url, user, password, TEST_FOLDER_NAME)
-        client.request(
-            "DELETE",
-            "/ocs/v1.php/apps/app_api/api/v1/ui/files-actions-menu",
-            json={"name": DEFAULT_ACTION_NAME},
-        )
