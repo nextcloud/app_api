@@ -35,8 +35,38 @@ class SettingsFormMapper extends QBMapper {
 			->where(
 				$qb->expr()->eq('exa.enabled', $qb->createNamedParameter(1, IQueryBuilder::PARAM_INT))
 			)
+			->orderBy('exs.id')
 			->executeQuery();
 		return $result->fetchAll();
+	}
+
+	/**
+	 * Stores the form as the newest one of its ExApp, in place of the version stored before
+	 *
+	 * @throws Exception
+	 */
+	public function insertAsNewest(SettingsForm $form): SettingsForm {
+		$this->db->beginTransaction();
+		try {
+			$this->deleteByAppidFormid($form->getAppid(), $form->getFormid());
+			$form = $this->insert($form);
+			$this->db->commit();
+			return $form;
+		} catch (\Throwable $e) {
+			$this->db->rollBack();
+			throw $e;
+		}
+	}
+
+	/**
+	 * @throws Exception
+	 */
+	public function deleteByAppidFormid(string $appId, string $formId): int {
+		$qb = $this->db->getQueryBuilder();
+		return $qb->delete($this->tableName)
+			->where($qb->expr()->eq('appid', $qb->createNamedParameter($appId, IQueryBuilder::PARAM_STR)))
+			->andWhere($qb->expr()->eq('formid', $qb->createNamedParameter($formId, IQueryBuilder::PARAM_STR)))
+			->executeStatement();
 	}
 
 	/**
