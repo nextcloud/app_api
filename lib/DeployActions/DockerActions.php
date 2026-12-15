@@ -699,9 +699,6 @@ class DockerActions implements IDeployActions {
 		if ($response->getStatusCode() !== 200) {
 			return sprintf('Pulling ExApp Image: %s return status code: %d', $imageId, $response->getStatusCode());
 		}
-		if ($this->useSocket) {
-			return '';
-		}
 		$lastPercent = $startPercent;
 		$layers = [];
 		$buffer = '';
