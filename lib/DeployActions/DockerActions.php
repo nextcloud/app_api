@@ -701,9 +701,6 @@ class DockerActions implements IDeployActions {
 		if ($response->getStatusCode() !== 200) {
 			return sprintf('Pulling ExApp Image: %s return status code: %d', $imageId, $response->getStatusCode());
 		}
-		if ($this->useSocket) {
-			return '';
-		}
 		$lastPercent = $startPercent;
 		$layers = [];
 		$buffer = '';
@@ -716,6 +713,10 @@ class DockerActions implements IDeployActions {
 					$buffer = substr($buffer, $newlinePos + 1);
 					$jsonLine = json_decode(trim($line));
 					if ($jsonLine) {
+						$error = $jsonLine->errorDetail->message ?? $jsonLine->error ?? '';
+						if ($error !== '') {
+							return $error;
+						}
 						if (isset($jsonLine->id) && isset($jsonLine->status)) {
 							$layerId = $jsonLine->id;
 							$status = strtolower($jsonLine->status);
