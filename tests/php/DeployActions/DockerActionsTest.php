@@ -68,6 +68,17 @@ class DockerActionsTest extends TestCase {
 		self::assertSame('pull denied', $this->dockerActions->pullImageInternal('http://localhost', new ExApp(), 0, 94, 'test/app'));
 	}
 
+	public function testPullImageReportsStreamErrorOverLocalSocket(): void {
+		$body = '{"status":"Pulling fs layer","id":"abc"}' . "\n"
+			. '{"errorDetail":{"message":"pull denied"},"error":"pull denied"}' . "\n";
+		$handler = new MockHandler([new Response(200, [], $body)]);
+		$client = new Client(['handler' => HandlerStack::create($handler)]);
+		(new ReflectionProperty(DockerActions::class, 'guzzleClient'))->setValue($this->dockerActions, $client);
+		(new ReflectionProperty(DockerActions::class, 'useSocket'))->setValue($this->dockerActions, true);
+
+		self::assertSame('pull denied', $this->dockerActions->pullImageInternal('http://localhost', new ExApp(), 0, 94, 'test/app'));
+	}
+
 	public function testGetDockerApiVersionReturnsDefaultWhenNoConfigSet(): void {
 		$this->appConfig->expects(self::once())
 			->method('getValueString')
