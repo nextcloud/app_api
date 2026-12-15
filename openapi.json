@@ -4726,7 +4726,7 @@
                         }
                     },
                     "400": {
-                        "description": "Settings form could not be registered",
+                        "description": "Settings form could not be registered, or Nextcloud cannot show it",
                         "content": {
                             "application/json": {
                                 "schema": {

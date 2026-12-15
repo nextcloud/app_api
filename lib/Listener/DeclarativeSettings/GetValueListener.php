@@ -80,16 +80,16 @@ readonly class GetValueListener implements IEventListener {
 			}
 		}
 
-		foreach ($formSchema['fields'] as $field) {
-			if (isset($field['default']) && $field['id'] === $event->getFieldId()) {
-				if (is_array($field['default']) || is_numeric($field['default'])) {
-					$default = json_encode($field['default']);
-				} else {
-					$default = $field['default'];
-				}
-				$event->setValue($default);
-				return;
+		if (isset($field['default'])) {
+			if (is_array($field['default']) || is_int($field['default']) || is_float($field['default'])) {
+				$default = json_encode($field['default']);
+			} else {
+				$default = $field['default'];
 			}
+		} else {
+			// the settings page fails on a field without a value, and reads "" as no value for every type but checkbox
+			$default = ($field['type'] ?? null) === DeclarativeSettingsTypes::CHECKBOX ? false : '';
 		}
+		$event->setValue($default);
 	}
 }
