@@ -14,6 +14,7 @@ use OCA\AppAPI\Service\ExAppPreferenceService;
 use OCA\AppAPI\Service\UI\SettingsService;
 use OCP\EventDispatcher\Event;
 use OCP\EventDispatcher\IEventListener;
+use OCP\IGroupManager;
 use OCP\Security\ICrypto;
 use OCP\Settings\DeclarativeSettingsTypes;
 use OCP\Settings\Events\DeclarativeSettingsSetValueEvent;
@@ -29,6 +30,7 @@ readonly class SetValueListener implements IEventListener {
 		private ExAppConfigService $configService,
 		private ICrypto $crypto,
 		private LoggerInterface $logger,
+		private IGroupManager $groupManager,
 	) {
 	}
 
@@ -38,11 +40,19 @@ readonly class SetValueListener implements IEventListener {
 		}
 
 		$settingsForm = $this->service->getForm($event->getApp(), $event->getFormId());
+		// saves of the forms of PHP apps come here too
 		if ($settingsForm === null) {
 			return;
 		}
-		$formSchema = $settingsForm->getScheme();
+		// Nextcloud checked the user's access by the field id alone, so the field must be in this form and an admin form needs an admin
 		$field = $settingsForm->getSchemaField($event->getFieldId());
+		if ($field === null) {
+			throw new \InvalidArgumentException(sprintf('Settings form %s of ExApp %s has no field %s', $event->getFormId(), $event->getApp(), $event->getFieldId()));
+		}
+		$formSchema = $settingsForm->getScheme();
+		if ($formSchema['section_type'] === DeclarativeSettingsTypes::SECTION_TYPE_ADMIN && !$this->groupManager->isAdmin($event->getUser()->getUID())) {
+			throw new \InvalidArgumentException(sprintf('Settings form %s of ExApp %s is for admins only', $event->getFormId(), $event->getApp()));
+		}
 		$isSensitive = isset($field['sensitive']) && $field['sensitive'] === true;
 		$value = $event->getValue();
 		if ($isSensitive) {
