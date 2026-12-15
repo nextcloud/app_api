@@ -50,7 +50,8 @@ class SettingsForm extends Entity implements \JsonSerializable {
 	public function getSchemaField(string $fieldId): ?array {
 		$scheme = $this->getScheme();
 		foreach ($scheme['fields'] as $field) {
-			if ($field['id'] === $fieldId) {
+			// an id the ExApp sent as a JSON number matches too
+			if ((string)$field['id'] === $fieldId) {
 				return $field;
 			}
 		}
