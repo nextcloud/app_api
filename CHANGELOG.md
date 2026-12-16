@@ -33,6 +33,9 @@ and this project adheres to [Semantic Versioning](http://semver.org/).
 
 ### Fixed
 
+- ExApp file actions registered without `mime` (default `file`) are shown on every file, and `permissions` is applied. #1255
+- A click on a file name runs an ExApp file action only if it was registered as a default action. #1255
+- ExApp file actions are not shown in Deleted files or on pending and deleted shares. #1255
 - An ExApp whose deployment was interrupted gets a timeout error after `deploy_timeout` minutes (default 90), so it can be removed in the app management. #1248
 - Uninstalling an ExApp in the app management and removing its deploy daemon also remove the ExApp's Kubernetes resources. #1210
 - Registry mappings of a deploy daemon (`occ app_api:daemon:registry:add`) are applied by the Kubernetes backend too; before, ExApp images were always taken from the registry in `info.xml`. A `local` mapping sets `imagePullPolicy: Never` with HaRP newer than 0.4.5, so the image must be present on every node. #1046
