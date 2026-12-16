@@ -61,11 +61,11 @@ class ExAppProxyControllerTest extends TestCase {
 	}
 
 	/**
-	 * Whether the proxy forwards a public GET for this path to an ExApp with a catch-all route.
+	 * Whether the proxy forwards a GET for this path to an ExApp, by default a public one with a catch-all route.
 	 */
-	private function isForwarded(string $path): bool {
-		$exApp = new ExApp(['appid' => 'test-proxy', 'enabled' => 1, 'routes' => [['url' => '.*', 'verb' => 'GET', 'access_level' => 0]]]);
-		$controller = $this->controller('GET', exApp: $exApp);
+	private function isForwarded(string $path, ?array $routes = null, ?string $userId = null): bool {
+		$exApp = new ExApp(['appid' => 'test-proxy', 'enabled' => 1, 'routes' => $routes ?? [['url' => '.*', 'verb' => 'GET', 'access_level' => 0]]]);
+		$controller = $this->controller('GET', $userId, exApp: $exApp);
 		$route = [];
 		$bruteforceProtection = [];
 		$delay = 0;
@@ -102,7 +102,6 @@ class ExAppProxyControllerTest extends TestCase {
 			'percent-encoded' => ['%65nabled'],
 			'followed by a decoded "?"' => ['enabled?enabled=0'],
 			'followed by a decoded "#"' => ['init#x'],
-			'followed by a newline' => ["heartbeat\n"],
 			'with a ";" parameter, dropped by Tomcat' => ['heartbeat;x'],
 			'followed by an escaped "?", where a wrapper ExApp cuts the decoded path' => ['enabled%3Fenabled=0'],
 		];
@@ -206,8 +205,46 @@ class ExAppProxyControllerTest extends TestCase {
 		self::assertFalse($this->isForwarded($path));
 	}
 
+	public static function controlCharacterProvider(): array {
+		return [
+			'line feed in the middle' => ["admin/jobs/\n7"],
+			'line feed at the end' => ["admin/jobs/7\n"],
+			'two line feeds at the end' => ["admin/jobs/7\n\n"],
+			'carriage return' => ["admin/jobs/7\r"],
+			'tab' => ["admin/jobs/\t7"],
+			'escaped line feed, decoded again by an ExApp' => ['admin/jobs/%0A7'],
+			'escaped carriage return and line feed' => ['admin/jobs/%0D%0A7'],
+			'null byte' => ["admin/jobs/7\0"],
+			'delete character' => ["admin/jobs/\x7f7"],
+		];
+	}
+
+	#[DataProvider('controlCharacterProvider')]
+	public function testControlCharacterIsRefused(string $path): void {
+		self::assertFalse($this->isForwarded($path));
+	}
+
+	#[DataProvider('controlCharacterProvider')]
+	public function testControlCharacterDoesNotSkipAStricterRoute(string $path): void {
+		// A stricter route listed before a broader one, as ExApps declare their admin pages.
+		$adminFirst = [
+			['url' => '^/admin/.*$', 'verb' => 'GET', 'access_level' => 2],
+			['url' => '.*', 'verb' => 'GET', 'access_level' => 1],
+		];
+		self::assertFalse($this->isForwarded('admin/jobs/7', $adminFirst, 'alice'));
+		self::assertFalse($this->isForwarded($path, $adminFirst, 'alice'));
+		$userFirst = [
+			['url' => '^/admin/.*$', 'verb' => 'GET', 'access_level' => 1],
+			['url' => '.*', 'verb' => 'GET', 'access_level' => 0],
+		];
+		self::assertFalse($this->isForwarded('admin/jobs/7', $userFirst));
+		self::assertFalse($this->isForwarded($path, $userFirst));
+	}
+
 	public static function forwardedPathProvider(): array {
 		return [
+			'space' => ['my files/a b.txt'],
+			'escaped space' => ['my%20files/a.txt'],
 			'dots inside a segment' => ['a..b'],
 			'dots starting a segment' => ['..foo'],
 			'path parameter' => ['file;v=1'],
