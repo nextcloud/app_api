@@ -12,6 +12,7 @@ namespace OCA\AppAPI\Tests\php\DeployActions;
 use GuzzleHttp\Client;
 use GuzzleHttp\Handler\MockHandler;
 use GuzzleHttp\HandlerStack;
+use GuzzleHttp\Psr7\NoSeekStream;
 use GuzzleHttp\Psr7\Response;
 use OCA\AppAPI\AppInfo\Application;
 use OCA\AppAPI\Db\DaemonConfig;
@@ -36,11 +37,13 @@ use ReflectionProperty;
 class DockerActionsTest extends TestCase {
 	private DockerActions $dockerActions;
 	private IAppConfig&MockObject $appConfig;
+	private LoggerInterface&MockObject $logger;
 
 	protected function setUp(): void {
 		parent::setUp();
 
 		$this->appConfig = $this->createMock(IAppConfig::class);
+		$this->logger = $this->createMock(LoggerInterface::class);
 		$this->dockerActions = $this->createDockerActions($this->createMock(IConfig::class), $this->createMock(ICertificateManager::class));
 	}
 
@@ -49,7 +52,7 @@ class DockerActionsTest extends TestCase {
 		$crypto->method('decrypt')->willReturnCallback(static fn (string $value): string => substr($value, strlen('encrypted:')));
 
 		return new DockerActions(
-			$this->createMock(LoggerInterface::class),
+			$this->logger,
 			$this->appConfig,
 			$config,
 			$certificateManager,
@@ -62,14 +65,74 @@ class DockerActionsTest extends TestCase {
 		);
 	}
 
-	public function testPullImageReportsStreamErrorAfterHttpSuccess(): void {
-		$body = '{"status":"Pulling fs layer","id":"abc"}' . "\n"
-			. '{"errorDetail":{"message":"pull denied"},"error":"pull denied"}' . "\n";
-		$handler = new MockHandler([new Response(200, [], $body)]);
+	private const PULL_BROKEN_MID_STREAM = '{"status":"Pulling fs layer","id":"abc"}' . "\n"
+		. '{"errorDetail":{"message":"short read: unexpected EOF"},"error":"short read: unexpected EOF"}' . "\r\n";
+	private const PULL_COMPLETE = '{"status":"Pulling fs layer","id":"abc"}' . "\n"
+		. '{"status":"Pull complete","id":"abc"}' . "\n";
+
+	private function mockDockerResponses(Response ...$responses): MockHandler {
+		// A streamed response body cannot be rewound, so Guzzle leaves it out of its exceptions
+		$handler = new MockHandler(array_map(static fn (Response $r): Response => $r->withBody(new NoSeekStream($r->getBody())), $responses));
 		$client = new Client(['handler' => HandlerStack::create($handler)]);
 		(new ReflectionProperty(DockerActions::class, 'guzzleClient'))->setValue($this->dockerActions, $client);
+		return $handler;
+	}
 
-		self::assertSame('pull denied', $this->dockerActions->pullImageInternal('http://localhost', new ExApp(), 0, 94, 'test/app'));
+	public function testPullImageReportsStreamErrorAfterHttpSuccess(): void {
+		$this->mockDockerResponses(new Response(200, [], self::PULL_BROKEN_MID_STREAM));
+
+		self::assertSame(
+			'Failed to pull image test/app: short read: unexpected EOF',
+			$this->dockerActions->pullImageInternal('http://localhost', new ExApp(), 0, 94, 'test/app'),
+		);
+	}
+
+	public function testPullImageReportsDockerReasonForErrorStatus(): void {
+		$this->mockDockerResponses(new Response(404, [], '{"message":"test/app: not found"}'));
+
+		$statusCode = 0;
+		self::assertSame(
+			'Failed to pull image test/app, status code 404: test/app: not found',
+			$this->dockerActions->pullImageInternal('http://localhost', new ExApp(), 0, 94, 'test/app', $statusCode),
+		);
+		self::assertSame(404, $statusCode);
+	}
+
+	public function testPullImageNamesTheDaemonWhenItRefusesThePull(): void {
+		// HaRP answers a wrong shared key itself, in plain text
+		$this->mockDockerResponses(new Response(401, [], '401 Unauthorized'));
+
+		self::assertSame(
+			'Failed to pull image test/app via "http://localhost": 401 Unauthorized',
+			$this->dockerActions->pullImageInternal('http://localhost', new ExApp(), 0, 94, 'test/app'),
+		);
+	}
+
+	public static function extendedImageFailureProvider(): array {
+		return [
+			'extended image breaks mid-pull' => [
+				new Response(200, [], self::PULL_BROKEN_MID_STREAM),
+				'Failed to pull image ghcr.io/test/app:1.0-cuda: short read: unexpected EOF, trying the base image',
+			],
+			'registry error for the extended image' => [
+				new Response(500, [], '{"message":"connection refused"}'),
+				'Failed to pull image ghcr.io/test/app:1.0-cuda, status code 500: connection refused, trying the base image',
+			],
+			'no extended image' => [new Response(404, [], '{"message":"ghcr.io/test/app:1.0-cuda: not found"}'), null],
+		];
+	}
+
+	#[DataProvider('extendedImageFailureProvider')]
+	public function testPullImageFallsBackToTheBaseImage(Response $extendedResponse, ?string $warning): void {
+		$handler = $this->mockDockerResponses($extendedResponse, new Response(200, [], self::PULL_COMPLETE));
+		$this->logger->expects($warning === null ? self::never() : self::once())->method('warning')->with($warning ?? '');
+		$imageParams = ['image_src' => 'ghcr.io', 'image_name' => 'test/app', 'image_tag' => '1.0'];
+		$daemonConfig = new DaemonConfig(['deploy_config' => ['computeDevice' => ['id' => 'cuda']]]);
+
+		$imageId = '';
+		self::assertSame('', $this->dockerActions->pullImage('http://localhost', $imageParams, new ExApp(), 0, 94, $daemonConfig, $imageId));
+		self::assertSame('ghcr.io/test/app:1.0', $imageId);
+		self::assertSame(0, $handler->count());
 	}
 
 	public function testGetDockerApiVersionReturnsDefaultWhenNoConfigSet(): void {

@@ -267,12 +267,17 @@ class DockerActions implements IDeployActions {
 		if ($imageId) {
 			try {
 				if ($shouldPull) {
-					$r = $this->pullImageInternal($dockerUrl, $exApp, $startPercent, $maxPercent, $imageId);
+					$statusCode = 0;
+					$r = $this->pullImageInternal($dockerUrl, $exApp, $startPercent, $maxPercent, $imageId, $statusCode);
 					if ($r === '') {
 						$this->logger->info(sprintf('Successfully pulled "extended" image: %s', $imageId));
 						return '';
 					}
-					$this->logger->info(sprintf('Failed to pull "extended" image(%s): %s', $imageId, $r));
+					if ($statusCode === 404) {
+						$this->logger->info(sprintf('No "extended" image (%s), trying the base image', $imageId));
+					} else {
+						$this->logger->warning(sprintf('%s, trying the base image', $r));
+					}
 				} elseif ($this->imageExists($dockerUrl, $imageId)) {
 					$this->logger->info('Daemon registry mapping set to "local", skipping image pull');
 					$this->exAppService->setAppDeployProgress($exApp, $maxPercent);
@@ -281,8 +286,8 @@ class DockerActions implements IDeployActions {
 					$this->logger->info(sprintf('Image(%s) not found, but daemon registry mapping set to "local", trying base image', $imageId));
 				}
 			} catch (GuzzleException $e) {
-				$this->logger->info(
-					sprintf('Failed to pull "extended" image via "%s", GuzzleException occur: %s', $dockerUrl, $e->getMessage())
+				$this->logger->warning(
+					sprintf('Failed to pull image %s via "%s": %s, trying the base image', $imageId, $dockerUrl, $e->getMessage())
 				);
 			}
 		}
@@ -304,7 +309,7 @@ class DockerActions implements IDeployActions {
 				return '';
 			}
 		} catch (GuzzleException $e) {
-			$r = sprintf('Failed to pull image via "%s", GuzzleException occur: %s', $dockerUrl, $e->getMessage());
+			$r = sprintf('Failed to pull image %s via "%s": %s', $imageId, $dockerUrl, $e->getMessage());
 		}
 		return $r;
 	}
@@ -313,16 +318,24 @@ class DockerActions implements IDeployActions {
 	 * @throws GuzzleException
 	 */
 	public function pullImageInternal(
-		string $dockerUrl, ExApp $exApp, int $startPercent, int $maxPercent, string $imageId,
+		string $dockerUrl, ExApp $exApp, int $startPercent, int $maxPercent, string $imageId, int &$statusCode = 0,
 	): string {
 		# docs: https://github.com/docker/compose/blob/main/pkg/compose/pull.go
 		$layerInProgress = ['preparing', 'waiting', 'pulling fs layer', 'download', 'extracting', 'verifying checksum'];
 		$layerFinished = ['already exists', 'pull complete'];
 		$disableProgressTracking = false;
 		$url = $this->buildApiUrl($dockerUrl, sprintf('images/create?fromImage=%s', urlencode($imageId)));
-		$response = $this->guzzleClient->post($url, ['stream' => true]);
-		if ($response->getStatusCode() !== 200) {
-			return sprintf('Pulling ExApp Image: %s return status code: %d', $imageId, $response->getStatusCode());
+		// A streamed error response has no body in Guzzle's exception, so read Docker's reason here
+		$response = $this->guzzleClient->post($url, ['stream' => true, 'http_errors' => false]);
+		$statusCode = $response->getStatusCode();
+		if ($statusCode !== 200) {
+			$body = json_decode($response->getBody()->getContents(), true);
+			$reason = is_array($body) && is_string($body['message'] ?? null) ? $body['message'] : '';
+			if ($reason === '') {
+				// Not an answer from Docker: the daemon in front of it (e.g. HaRP) refused the request
+				return sprintf('Failed to pull image %s via "%s": %d %s', $imageId, $dockerUrl, $statusCode, $response->getReasonPhrase());
+			}
+			return sprintf('Failed to pull image %s, status code %d: %s', $imageId, $statusCode, $reason);
 		}
 		$lastPercent = $startPercent;
 		$layers = [];
@@ -338,7 +351,7 @@ class DockerActions implements IDeployActions {
 					if ($jsonLine) {
 						$error = $jsonLine->errorDetail->message ?? $jsonLine->error ?? '';
 						if ($error !== '') {
-							return $error;
+							return sprintf('Failed to pull image %s: %s', $imageId, $error);
 						}
 						if (isset($jsonLine->id) && isset($jsonLine->status)) {
 							$layerId = $jsonLine->id;
