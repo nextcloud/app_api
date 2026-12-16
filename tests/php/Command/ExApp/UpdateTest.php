@@ -56,4 +56,37 @@ class UpdateTest extends TestCase {
 		self::assertSame(2, $commandTester->execute(['appid' => 'test_app']));
 		self::assertStringContainsString('ExApp test_app on daemon config dsp_daemon: ' . DockerActions::DOCKER_SOCKET_PROXY_EXAPP_ERROR, $commandTester->getDisplay());
 	}
+
+	public function testStoresTheDeployErrorWhenTheUpdateFails(): void {
+		$exApp = new ExApp(['appid' => 'test_app', 'version' => '1.0.0', 'daemon_config_name' => 'harp_daemon', 'enabled' => 0]);
+		$exAppService = $this->createMock(ExAppService::class);
+		$exAppService->method('getAppInfo')->willReturn(['id' => 'test_app', 'version' => '2.0.0']);
+		$exAppService->method('getExApp')->with('test_app')->willReturn($exApp);
+		$exAppService->method('updateExAppInfo')->willReturn(true);
+		$exAppService->expects(self::once())->method('setStatusError')
+			->with($exApp, 'Failed to pull image ghcr.io/test/app:2.0.0: unexpected EOF');
+		$daemonConfigService = $this->createMock(DaemonConfigService::class);
+		$daemonConfigService->method('getDaemonConfigByName')->with('harp_daemon')->willReturn(new DaemonConfig([
+			'name' => 'harp_daemon', 'accepts_deploy_id' => 'docker-install', 'deploy_config' => ['harp' => ['frp_address' => 'appapi-harp:8782']],
+		]));
+		$dockerActions = $this->createMock(DockerActions::class);
+		$dockerActions->method('getAcceptsDeployId')->willReturn('docker-install');
+		$dockerActions->method('buildDeployParams')->willReturn([]);
+		$dockerActions->method('deployExApp')->willReturn('Failed to pull image ghcr.io/test/app:2.0.0: unexpected EOF');
+
+		$commandTester = new CommandTester(new Update(
+			$this->createMock(AppAPIService::class),
+			$exAppService,
+			$daemonConfigService,
+			$dockerActions,
+			$this->createMock(KubernetesActions::class),
+			$this->createMock(ManualActions::class),
+			$this->createMock(LoggerInterface::class),
+			$this->createMock(ExAppArchiveFetcher::class),
+			$this->createMock(ExAppFetcher::class),
+			$this->createMock(ExAppDeployOptionsService::class),
+		));
+
+		self::assertSame(1, $commandTester->execute(['appid' => 'test_app']));
+	}
 }

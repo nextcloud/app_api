@@ -223,7 +223,7 @@ class Update extends Command {
 				if ($outputConsole) {
 					$output->writeln(sprintf('ExApp %s deployment update failed. Error: %s', $appId, $deployResult));
 				}
-				$this->exAppService->setStatusError($exApp, 'Deployment update failed');
+				$this->exAppService->setStatusError($exApp, $deployResult);
 				return 1;
 			}
 
