@@ -4491,16 +4491,16 @@
                                 "properties": {
                                     "operation": {
                                         "type": "string",
-                                        "description": "Stable identifier of the action in the form `<appId>.entity.action`, starting with the ID of the ExApp, e.g. `my_app.item.created`"
+                                        "description": "Stable identifier of the action of at most 128 characters in the form `<appId>.entity.action`, starting with the ID of the ExApp, e.g. `my_app.item.created`"
                                     },
                                     "message": {
                                         "type": "string",
-                                        "description": "Message with a `%s` placeholder for each of the first parameters, in order"
+                                        "description": "Message of at most 4096 characters with a `%s` placeholder for each of the first parameters, in order. `%%` writes a `%`"
                                     },
                                     "parameters": {
                                         "type": "object",
                                         "default": {},
-                                        "description": "Named values for the placeholders of the message, optionally followed by more context",
+                                        "description": "At most 32 named values for the placeholders of the message, optionally followed by more context. Placeholders are filled by position in the order of the keys in the request, not by name, so clients must send the keys in order. Strings of at most 4096 characters and parameter keys at most 128 characters.",
                                         "additionalProperties": {
                                             "nullable": true,
                                             "anyOf": [

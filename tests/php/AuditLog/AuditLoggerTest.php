@@ -82,12 +82,38 @@ class AuditLoggerTest extends TestCase {
 		(new AuditLogger($eventDispatcher))->logForExApp('test_app', 'test_app.item.created', str_repeat('a', 4094) . '%s', $parameters);
 	}
 
+	public function testLogForExAppStripsTrailingNewlineFromTheOperation(): void {
+		$eventDispatcher = $this->createMock(IEventDispatcher::class);
+		$eventDispatcher->expects(self::once())
+			->method('dispatchTyped')
+			->with(self::callback(static function (CriticalActionPerformedEvent $event): bool {
+				self::assertSame('test_app.item.created', $event->getOperation());
+				return true;
+			}));
+
+		(new AuditLogger($eventDispatcher))->logForExApp('test_app', "test_app.item.created\n", 'Created', []);
+	}
+
+	// Skipped until the locked nextcloud/ocp includes the server change that allows `-` in the app ID of an operation
+	// public function testLogForExAppAcceptsHyphenatedAppIdAndOperationAtTheLengthLimit(): void {
+	// 	$eventDispatcher = $this->createMock(IEventDispatcher::class);
+	// 	$eventDispatcher->expects(self::once())->method('dispatchTyped');
+	//
+	// 	$operation = 'test-app.item.' . str_repeat('a', 114);
+	// 	self::assertSame(128, strlen($operation));
+	// 	(new AuditLogger($eventDispatcher))->logForExApp('test-app', $operation, 'Created', []);
+	// }
+
 	public static function dataInvalidExAppEntries(): array {
 		return [
 			'empty app ID' => ['', 'test_app.item.created', 'Created', []],
 			'operation of another app' => ['test_app', 'app_api.ex_app.enabled', 'ExApp enabled', []],
 			'operation of an app whose ID starts the same' => ['test', 'test_app.item.created', 'Created', []],
 			'operation without entity' => ['test_app', 'test_app.created', 'Created', []],
+			'operation too long' => ['test_app', 'test_app.item.' . str_repeat('a', 115), 'Created', []],
+			'operation with uppercase action' => ['test_app', 'test_app.item.Created', 'Created', []],
+			'operation with extra segment' => ['test_app', 'test_app.item.sub.created', 'Created', []],
+			'app ID starting with a digit' => ['1test', '1test.item.created', 'Created', []],
 			'reserved parameter' => ['test_app', 'test_app.item.created', 'Created for %s', ['appId' => 'other_app']],
 			'nested parameter' => ['test_app', 'test_app.item.created', 'Created %s', ['item' => ['a']]],
 			'unnamed parameter' => ['test_app', 'test_app.item.created', 'Created %s', ['a']],

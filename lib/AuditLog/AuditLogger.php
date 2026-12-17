@@ -23,6 +23,7 @@ class AuditLogger {
 	 */
 	private const EX_APP_MAX_TEXT_LENGTH = 4096;
 	private const EX_APP_MAX_KEY_LENGTH = 128;
+	private const EX_APP_MAX_OPERATION_LENGTH = 128;
 	private const EX_APP_MAX_PARAMETERS = 32;
 
 	public function __construct(
@@ -41,14 +42,19 @@ class AuditLogger {
 	/**
 	 * Writes an entry on behalf of an ExApp, whose ID is added as the `appId` parameter
 	 *
-	 * @param string $operation operation in the form `<appId>.entity.action`, the first part being the ID of the ExApp
+	 * @param string $operation operation of at most 128 characters in the form `<appId>.entity.action`, the first part being the ID of the ExApp
 	 * @param string $message message with a `%s` placeholder for each of the first parameters; `%%` writes a `%`, other directives are rejected
-	 * @param array<string, scalar|null> $parameters named values for the placeholders of $message, in order, optionally followed by more context
-	 * @throws InvalidArgumentException if the app ID is empty, the operation does not start with the app ID or is not in the form `<appId>.entity.action`, a parameter is not a scalar or null, the message or a string parameter is longer than 4096 characters, there are more than 32 parameters, or any parameter key is longer than 128 characters, or the message has a directive other than `%s` and `%%` or more placeholders than parameters
+	 * @param array<string, scalar|null> $parameters named values for the placeholders of $message, bound by position in the order of the keys, optionally followed by more context
+	 * @throws InvalidArgumentException if the app ID is empty, the operation is longer than 128 characters, does not start with the app ID or is not in the form `<appId>.entity.action`, a parameter is not a scalar or null, the message or a string parameter is longer than 4096 characters, there are more than 32 parameters, or any parameter key is longer than 128 characters, or the message has a directive other than `%s` and `%%` or more placeholders than parameters
 	 */
 	public function logForExApp(string $appId, string $operation, string $message, array $parameters = []): void {
 		if ($appId === '') {
 			throw new InvalidArgumentException('App ID must not be empty');
+		}
+		// CriticalActionPerformedEvent validates the rest of the form, but its `$` lets a trailing newline through
+		$operation = rtrim($operation, "\n");
+		if (strlen($operation) > self::EX_APP_MAX_OPERATION_LENGTH) {
+			throw new InvalidArgumentException(sprintf('Operation must not be longer than %d characters', self::EX_APP_MAX_OPERATION_LENGTH));
 		}
 		if (!str_starts_with($operation, $appId . '.')) {
 			throw new InvalidArgumentException(sprintf('Operation must be in the form %s.entity.action', $appId));
