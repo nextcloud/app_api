@@ -27,8 +27,6 @@ OC.L10N.register(
     "AppAPI default deploy daemon \"%s\" is not accessible. Please check the daemon configuration." : "O servizo de despregadura predeterminado de «%s»I non é accesíbel. Comprobe a configuración do servizo.",
     "AppAPI HaRP version check" : "Comprobación da versión HaRP de AppAPI",
     "Could not retrieve HaRP version from daemon \"%s\"" : "Non foi posíbel recuperar a versión HaRP do servizo «%s»",
-    "HaRP version for daemon \"%s\" is \"%s\", which is too old. The minimum required version is \"%s\". Please update the daemon to the latest version." : "A versión de HaRP para o servizo «%s» é «%s», que é antiga de máis. A versión mínima requirida é «%s». Actualice o servizo á última versión.",
-    "Failed to check HaRP version for daemon \"%s\": %s" : "Produciuse un fallo ao comprobar a versión de HaRP para o servizo «%s»: %s",
     "Nextcloud AppAPI" : "AppAPI de Nextcloud",
     "External Apps management" : "Xestión de aplicacións externas",
     "Admin options saved" : "Gardáronse as opcións de administración",

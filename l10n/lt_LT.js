@@ -31,8 +31,6 @@ OC.L10N.register(
     "External Apps (Warnings)" : "Išorinės programėlės (įspėjimai)",
     "AppAPI HaRP version check" : "AppAPI HaRP versijos patikrinimas",
     "Could not retrieve HaRP version from daemon \"%s\"" : "Nepavyko gauti HaRP versijos iš tarnybos „%s“",
-    "HaRP version for daemon \"%s\" is \"%s\", which is too old. The minimum required version is \"%s\". Please update the daemon to the latest version." : "Tarnybos „%s“ HaRP versija yra „“%s, kuri yra per sena. Minimali reikalinga versija yra „%s“. Atnaujinkite tarnybą į naujausią versiją.",
-    "Failed to check HaRP version for daemon \"%s\": %s" : "Nepavyko patikrinti tarnybos HaRP versijos „%s“: %s",
     "Nextcloud AppAPI" : "„Nextcloud“ AppAPI",
     "External Apps management" : "Išorinių programėlių valdymas",
     "Admin options saved" : "Administratoriaus parinktys išsaugotos",

@@ -25,8 +25,6 @@
     "AppAPI default deploy daemon \"%s\" is not accessible. Please check the daemon configuration." : "دیمون استقرار پیش‌فرض AppAPI \"%s\" قابل دسترسی نیست. لطفاً پیکربندی دیمون را بررسی کنید.",
     "AppAPI HaRP version check" : "بررسی نسخه HaRP AppAPI",
     "Could not retrieve HaRP version from daemon \"%s\"" : "امکان دریافت نسخه HaRP از دیمون \"%s\" وجود نداشت",
-    "HaRP version for daemon \"%s\" is \"%s\", which is too old. The minimum required version is \"%s\". Please update the daemon to the latest version." : "نسخه HaRP برای دیمون \"%s\" \"%s\" است که بسیار قدیمی است. حداقل نسخه مورد نیاز \"%s\" است. لطفاً دیمون را به آخرین نسخه به‌روزرسانی کنید.",
-    "Failed to check HaRP version for daemon \"%s\": %s" : "بررسی نسخه HaRP برای دیمون \"%s\" ناموفق بود: %s",
     "Nextcloud AppAPI" : "نکست‌کلود AppAPI",
     "External Apps management" : "مدیریت برنامه‌های خارجی",
     "Admin options saved" : "گزینه‌های مدیریت ذخیره شد",

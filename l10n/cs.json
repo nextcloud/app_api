@@ -26,8 +26,6 @@
     "AppAPI default deploy daemon \"%s\" is not accessible. Please check the daemon configuration." : "Výchozí AppAPI proces služby nasazování „%s“ není dostupný. Ověřte její nastavení",
     "AppAPI HaRP version check" : "AppAPI HaRP kontrola verze",
     "Could not retrieve HaRP version from daemon \"%s\"" : "Nezdařilo se získat HaRP verzi od procesu služby „%s“",
-    "HaRP version for daemon \"%s\" is \"%s\", which is too old. The minimum required version is \"%s\". Please update the daemon to the latest version." : "HaRP verze pro proces služby „%s“ je „%s“, která je příliš zastaralá. Minimální vyžadovaná verze je „%s“. Aktualizujte proces služby na novější verzi.",
-    "Failed to check HaRP version for daemon \"%s\": %s" : "Nezdařilo se ověření HaRP verze pro proces služby „%s“: %s",
     "Nextcloud AppAPI" : "Nextcloud AppAPI",
     "External Apps management" : "Správa externích aplikací",
     "Admin options saved" : "Předvolby pro správu uloženy",

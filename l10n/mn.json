@@ -29,8 +29,6 @@
     "External Apps (Warnings)" : "Гадаад аппууд (Анхааруулга)",
     "AppAPI HaRP version check" : "AppAPI HaRP хувилбарын шалгалт",
     "Could not retrieve HaRP version from daemon \"%s\"" : "\"%s\" демоноос HaRP хувилбарыг авч чадсангүй",
-    "HaRP version for daemon \"%s\" is \"%s\", which is too old. The minimum required version is \"%s\". Please update the daemon to the latest version." : "\"%s\" daemon-ийн HaRP хувилбар \"%s\" бөгөөд хэт хуучирсан байна. Шаардагдах хамгийн бага хувилбар нь \"%s\". Daemon-ийг хамгийн сүүлийн хувилбарт шинэчлэнэ үү.",
-    "Failed to check HaRP version for daemon \"%s\": %s" : "\"%s\" демоны HaRP хувилбарыг шалгаж чадсангүй: %s",
     "Nextcloud AppAPI" : "Nextcloud AppAPI",
     "External Apps management" : "External Apps удирдлага",
     "Admin options saved" : "Админ сонголтууд хадгалагдсан",

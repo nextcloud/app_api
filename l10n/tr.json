@@ -29,8 +29,6 @@
     "External Apps (Warnings)" : "Dış uygulamalar (uyarılar)",
     "AppAPI HaRP version check" : "AppAPI HaRP sürüm denetimi",
     "Could not retrieve HaRP version from daemon \"%s\"" : "\"%s\" arka plan işleminden HaRP sürümü alınamadı",
-    "HaRP version for daemon \"%s\" is \"%s\", which is too old. The minimum required version is \"%s\". Please update the daemon to the latest version." : "\"%s\" arka plan işleminin HaRP sürümü \"%s\" çok eski. Kullanılabilecek en eski sürüm \"%s\". Lütfen arka plan işlemini son sürüme güncelleyin.",
-    "Failed to check HaRP version for daemon \"%s\": %s" : "\"%s\" arka plan işlemi için HaRP sürümü denetlenemedi: %s",
     "Nextcloud AppAPI" : "Nextcloud AppAPI",
     "External Apps management" : "Dış uygulamalar yönetimi",
     "Admin options saved" : "Yönetici ayarları kaydedildi",

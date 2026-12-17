@@ -27,8 +27,6 @@ OC.L10N.register(
     "AppAPI default deploy daemon \"%s\" is not accessible. Please check the daemon configuration." : "Domyślny demon wdrożeniowy AppAPI \"%s\" jest niedostępny. Sprawdź konfigurację demona.",
     "AppAPI HaRP version check" : "Sprawdzenie wersji HaRP AppAPI",
     "Could not retrieve HaRP version from daemon \"%s\"" : "Nie można pobrać wersji HaRP z demona \"%s\"",
-    "HaRP version for daemon \"%s\" is \"%s\", which is too old. The minimum required version is \"%s\". Please update the daemon to the latest version." : "Wersja HaRP dla demona \"%s\" to \"%s\" i jest zbyt stara. Minimalna wymagana wersja to \"%s\". Zaktualizuj demona do najnowszej wersji.",
-    "Failed to check HaRP version for daemon \"%s\": %s" : "Nie udało się sprawdzić wersji HaRP dla demona \"%s\":%s",
     "Nextcloud AppAPI" : "AppAPI Nextcloud",
     "External Apps management" : "Zarządzanie aplikacjami zewnętrznymi",
     "Admin options saved" : "Opcje administracyjne zostały zapisane",

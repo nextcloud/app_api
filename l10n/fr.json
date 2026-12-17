@@ -32,8 +32,6 @@
     "External Apps (Warnings)" : "Applications externes (avertissements)",
     "AppAPI HaRP version check" : "Vérification de la version de HaRP pour AppAPI",
     "Could not retrieve HaRP version from daemon \"%s\"" : "Impossible de récupérer la version de HaRP depuis le démon « %s ».",
-    "HaRP version for daemon \"%s\" is \"%s\", which is too old. The minimum required version is \"%s\". Please update the daemon to the latest version." : "La version de HaRP du démon « %s » est « %s », ce qui est trop ancien. La version minimale requise est « %s ».",
-    "Failed to check HaRP version for daemon \"%s\": %s" : "Échec de la vérification de la version de HaRP pour le démon « %s » : %s",
     "Nextcloud AppAPI" : "AppAPI Nextcloud",
     "External Apps management" : "Gestion des applications externes",
     "Admin options saved" : "Options d'administration sauvegardées",

@@ -31,8 +31,6 @@ OC.L10N.register(
     "External Apps (Warnings)" : "Aplicații externe (avertismente)",
     "AppAPI HaRP version check" : "Verificarea versiunii HaRP AppAPI",
     "Could not retrieve HaRP version from daemon \"%s\"" : "Versiunea HaRP nu a putut fi obținută de la daemonul „%s”",
-    "HaRP version for daemon \"%s\" is \"%s\", which is too old. The minimum required version is \"%s\". Please update the daemon to the latest version." : "Versiunea HaRP pentru daemonul „%s” este „%s”, prea veche. Versiunea minimă necesară este „%s”. Actualizează daemonul la cea mai recentă versiune.",
-    "Failed to check HaRP version for daemon \"%s\": %s" : "Versiunea HaRP pentru daemonul „%s” nu a putut fi verificată: %s",
     "Nextcloud AppAPI" : "Nextcloud AppAPI",
     "External Apps management" : "Gestionarea aplicațiilor externe",
     "Admin options saved" : "Opțiunile de administrare au fost salvate",
