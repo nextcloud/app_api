@@ -249,8 +249,18 @@ class ExAppProxyController extends Controller {
 			);
 			return null;
 		}
-		// In any reading of the path, any case, without surrounding slashes and newlines.
-		$targets = array_map(static fn (string $path): string => strtolower(trim($path, "/\n")), self::exAppPathReadings($other));
+		$readings = self::exAppPathReadings($other);
+		// A control character, such as a line feed, is read differently by a route URL and by an ExApp server, as in HaRP.
+		foreach ($readings as $reading) {
+			if (preg_match('/[\x00-\x1f\x7f]/', $reading) === 1) {
+				$this->logger->debug(
+					sprintf('Returning status 404 for "%s": path contains a control character.', $other)
+				);
+				return null;
+			}
+		}
+		// In any reading of the path, any case, without surrounding slashes.
+		$targets = array_map(static fn (string $path): string => strtolower(trim($path, '/')), $readings);
 		if (array_intersect($targets, ['heartbeat', 'init', 'enabled']) !== []) {
 			$this->logger->debug(
 				sprintf('Returning status 404 for "%s": only AppAPI calls this ExApp endpoint.', $other)
