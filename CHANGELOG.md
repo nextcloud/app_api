@@ -19,15 +19,23 @@ and this project adheres to [Semantic Versioning](http://semver.org/).
 ### Changed
 
 - `POST /ocs/v2.php/apps/app_api/api/v1/notification` now answers `404` when the `notifications` app is not enabled, instead of `200` for a notification that nobody delivers.
-- `occ app_api:daemon:register` and the admin settings refuse a HaRP or HTTPS daemon key shorter than 12 characters. #1082
-- The daemon templates in the admin settings no longer prefill the HaRP shared key or HaProxy password. #1083
+- `occ app_api:daemon:register` and the admin settings refuse a HaRP shared key shorter than 12 characters. #1082
+- The daemon templates in the admin settings no longer prefill the HaRP shared key. #1083
 - HaRP receives the verb of each ExApp route, so HaRP 0.4.8 and newer check the HTTP method of a request as the ExApp proxy does. #1138
 - The ExApp proxy accepts `HEAD` on routes that list `GET` and reads a route's verb as a list of methods, as HaRP does. #1144
 - The HaRP version check in the admin overview warns about HaRP older than 0.4.8, which checks the HTTP method of requests to ExApps. #1149
 - Failed HaRP shared key checks answer 429 after too many attempts. #1130
+- `occ app_api:app:register` refuses a `daemon_config_name` in `--json-info` that differs from the daemon argument, and uses it when no daemon is given. #1209
+
+### Removed
+
+- Docker Socket Proxy daemons: new ones are refused, and ExApps already on one keep running until they are installed on a HaRP daemon. #1209
+- The `removeContainer` parameter of the ExApp uninstall route and the deprecated Docker Socket Proxy constants and method of `AIODockerActions`; `occ app_api:daemon:register` ignores `--haproxy_password`. #1209
 
 ### Fixed
 
+- An ExApp whose deployment was interrupted gets a timeout error after `deploy_timeout` minutes (default 90), so it can be removed in the app management. #1248
+- Uninstalling an ExApp in the app management and removing its deploy daemon also remove the ExApp's Kubernetes resources. #1210
 - Registry mappings of a deploy daemon (`occ app_api:daemon:registry:add`) are applied by the Kubernetes backend too; before, ExApp images were always taken from the registry in `info.xml`. A `local` mapping sets `imagePullPolicy: Never` with HaRP newer than 0.4.5, so the image must be present on every node. #1046
 - Updating a deploy daemon that does not exist answers `success: false` instead of a server error. #1082
 - The ExApp proxy also refuses `.` path segments and `..` segments followed by `;`, `%3F` or `%23`. #1163
@@ -36,6 +44,8 @@ and this project adheres to [Semantic Versioning](http://semver.org/).
 - The ExApp proxy returns an ExApp's redirect to the browser instead of following it, as HaRP does. #1195
 - `occ app_api:app:unregister --rm-data` also removes the volume of a Kubernetes ExApp whose deployment is already gone. #1130
 - ExApps use the changed settings of their deploy daemon, such as a new HaRP shared key, right away instead of cached old ones. #1205
+- An ExApp settings form that Nextcloud cannot show is rejected with `400` on registration and no longer fails the settings pages. #1257
+- A value of an ExApp setting is saved only through the form that has the field, and a value of an admin form only by an admin. #1257
 
 ## [34.0.0]
 

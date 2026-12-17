@@ -19,6 +19,7 @@ OC.L10N.register(
     "User documentation" : "Brukardokumentasjon",
     "Admin documentation" : "Admin-dokumentasjon",
     "Update to {update}" : "Oppdater til {update}",
+    "Icon" : "Ikon",
     "Version" : "Utgåve",
     "Actions" : "Handlingar",
     "Type" : "Skriv",

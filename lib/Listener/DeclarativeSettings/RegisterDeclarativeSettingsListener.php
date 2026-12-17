@@ -28,8 +28,6 @@ readonly class RegisterDeclarativeSettingsListener implements IEventListener {
 			return;
 		}
 
-		foreach ($this->service->getRegisteredForms() as $form) {
-			$event->registerSchema($form->getAppid(), $form->getScheme());
-		}
+		$this->service->registerSchemas($event);
 	}
 }
