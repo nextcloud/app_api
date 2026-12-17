@@ -80,7 +80,7 @@ class OCSApiController extends OCSController {
 	 *
 	 * @param string $operation Stable identifier of the action of at most 128 characters in the form `<appId>.entity.action`, starting with the ID of the ExApp, e.g. `my_app.item.created`
 	 * @param string $message Message of at most 4096 characters with a `%s` placeholder for each of the first parameters, in order. `%%` writes a `%`
-	 * @param array<string, string|int|float|bool|null> $parameters At most 32 named values for the placeholders of the message, optionally followed by more context. Placeholders are filled by position in the order of the keys in the request, not by name, so clients must send the keys in order. Strings of at most 4096 characters and parameter keys at most 128 characters.
+	 * @param array<string, string|int|float|bool|null> $parameters At most 32 named values for the placeholders of the message, optionally followed by more context. Placeholders are filled by position in the order of the keys in the request, not by name, so clients must send the keys in order. In Go, prefer a struct, whose fields are encoded in declaration order, over a map, whose keys `encoding/json` always encodes sorted, unless the sorted order of the keys matches the placeholders. Strings of at most 4096 characters and parameter keys at most 128 characters.
 	 *
 	 * @return DataResponse<Http::STATUS_OK, list<empty>, array{}>
 	 * @throws OCSBadRequestException Invalid operation, parameters or message
