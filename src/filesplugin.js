@@ -6,7 +6,7 @@
 import axios from '@nextcloud/axios'
 import { generateUrl } from '@nextcloud/router'
 import { loadState } from '@nextcloud/initial-state'
-import { registerFileAction } from '@nextcloud/files'
+import { FileType, Permission, registerFileAction } from '@nextcloud/files'
 import { getCurrentUser } from '@nextcloud/auth'
 import { translate as t } from '@nextcloud/l10n'
 
@@ -70,12 +70,38 @@ export function themeInlineSvg(svg) {
 	}
 }
 
-export function mimeMatches(nodeMime, configuredMime) {
-	// configuredMime may be e.g. "video" or "image/jpeg" or "image/jpeg, image/png"
+export function mimeMatches(node, configuredMime) {
+	// configuredMime may be e.g. "video" or "image/jpeg" or "image/jpeg, image/png".
+	// "file", the documented default, stands for every file (not folders).
 	return configuredMime.split(',')
 		.map(m => m.trim())
 		.filter(Boolean)
-		.some(m => nodeMime.includes(m))
+		.some(m => (m === 'file' ? node.type === FileType.File : node.mime.includes(m)))
+}
+
+// The node's permissions as the server's bits (\OCP\Constants::PERMISSION_*), which registered `permissions` use.
+export function serverPermissions(node) {
+	// Nodes built from the sharing API (e.g. "Shared with you") already carry the server's bits.
+	if (node.attributes?.['share-id'] !== undefined) {
+		return node.permissions
+	}
+	// WebDAV nodes carry the @nextcloud/files bits: 2 is rename/move, 4 is write (files) or create (folders).
+	const permissions = node.permissions
+	const kept = permissions & (Permission.READ | Permission.DELETE | Permission.SHARE)
+	if (node.type === FileType.File) {
+		return permissions & Permission.WRITE ? kept | Permission.UPDATE : kept
+	}
+	// Folder listings report rename/move on every share root, so its edit right is read from share-permissions.
+	const isShareRoot = node.attributes?.['is-mount-root'] && node.attributes['mount-type'] === 'shared'
+	const update = isShareRoot ? node.attributes['share-permissions'] : permissions
+	return kept | (permissions & Permission.CREATE) | (update & Permission.UPDATE)
+}
+
+export function permissionsMatch(nodePermissions, requiredPermissions) {
+	// Shown when the user has any of the required permissions, as in the legacy Files API:
+	// the default 31 must keep matching files the user does not fully control, e.g. read-only shares.
+	const required = Number(requiredPermissions)
+	return nodePermissions !== Permission.NONE && (required === 0 || (nodePermissions & required) !== 0)
 }
 
 export function generateAppAPIProxyUrl(appId, route) {
@@ -142,16 +168,19 @@ export function registerFileAction33(fileAction, iconProvider) {
 		iconSvgInline: iconProvider,
 		order: Number(fileAction.order),
 
-		enabled: ({ nodes }) => {
-			if (!nodes || nodes.length === 0) return false
-			return nodes.every((node) => mimeMatches(node.mime, fileAction.mime))
+		enabled: ({ nodes, view }) => {
+			if (!nodes || nodes.length === 0 || view?.id === 'trashbin') return false
+			return nodes.every((node) => mimeMatches(node, fileAction.mime)
+				&& permissionsMatch(serverPermissions(node), fileAction.permissions))
 		},
 
 		exec: async ({ nodes }) => execSingle(nodes[0]),
 		execBatch: async ({ nodes }) => execBatch(nodes),
 	}
 
-	action.default = fileAction.default_action
+	if (fileAction.default_action) {
+		action.default = fileAction.default_action
+	}
 
 	registerFileAction(action)
 }
