@@ -14,6 +14,7 @@ use OCA\AppAPI\Db\UI\FilesActionsMenu;
 use OCA\AppAPI\Db\UI\FilesActionsMenuMapper;
 use OCP\AppFramework\Db\DoesNotExistException;
 use OCP\AppFramework\Db\MultipleObjectsReturnedException;
+use OCP\Constants;
 use OCP\DB\Exception;
 use OCP\ICache;
 use OCP\ICacheFactory;
@@ -50,6 +51,11 @@ class FilesActionsMenuService {
 	public function registerFileActionMenu(string $appId, string $name, string $displayName, string $actionHandler,
 		string $icon, string $mime, int $permissions, int $order, string $version,
 		?string $defaultAction = null): ?FilesActionsMenu {
+		$knownPermissions = $permissions & Constants::PERMISSION_ALL;
+		if ($knownPermissions !== $permissions) {
+			$this->logger->warning(sprintf('ExApp %s FileActionMenu %s: permissions %d contain bits that are not file permissions, stored as %d',
+				$appId, $name, $permissions, $knownPermissions));
+		}
 		try {
 			$existing = $this->mapper->findByAppidName($appId, $name);
 		} catch (DoesNotExistException|MultipleObjectsReturnedException|Exception) {
@@ -63,7 +69,7 @@ class FilesActionsMenuService {
 			$entity->setActionHandler(ltrim($actionHandler, '/'));
 			$entity->setIcon(ltrim($icon, '/'));
 			$entity->setMime($mime);
-			$entity->setPermissions((string)$permissions);
+			$entity->setPermissions((string)$knownPermissions);
 			$entity->setOrder($order);
 			$entity->setVersion($version);
 			$entity->setDefaultAction($defaultAction);

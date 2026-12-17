@@ -20,6 +20,7 @@ use OCP\AppFramework\OCS\OCSBadRequestException;
 use OCP\AppFramework\OCS\OCSNotFoundException;
 use OCP\IRequest;
 use OCP\Server;
+use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\Attributes\Group;
 use PHPUnit\Framework\MockObject\MockObject;
 use PHPUnit\Framework\TestCase;
@@ -218,6 +219,31 @@ class OCSUiControllerTest extends TestCase {
 		);
 		$data = self::asArray($this->controller->getFileActionMenu('ui_action_v2')->getData());
 		self::assertNull($data['default_action']);
+	}
+
+	/**
+	 * @return array<string, array{int, string}>
+	 */
+	public static function fileActionPermissionsProvider(): array {
+		return [
+			'file permissions are kept' => [8, '8'],
+			'all permissions are kept' => [31, '31'],
+			'-1 keeps all permissions' => [-1, '31'],
+			'unknown bit only' => [64, '0'],
+			'unknown bit is dropped, delete kept' => [64 | 8, '8'],
+		];
+	}
+
+	#[DataProvider('fileActionPermissionsProvider')]
+	public function testFileActionsKeepOnlyFilePermissions(int $permissions, string $stored): void {
+		// Registration must still succeed: nc_py_api registers the actions again on every enable.
+		$response = $this->controller->registerFileActionMenuV2(
+			name: 'ui_action_v2', displayName: 'V2 Action', actionHandler: '/handler2',
+			icon: '', mime: 'file', permissions: $permissions, order: 0
+		);
+		self::assertSame(Http::STATUS_OK, $response->getStatus());
+		$data = self::asArray($this->controller->getFileActionMenu('ui_action_v2')->getData());
+		self::assertSame($stored, (string)$data['permissions']);
 	}
 
 	public function testFileActionsV2RejectsUnknownDefaultAction(): void {
