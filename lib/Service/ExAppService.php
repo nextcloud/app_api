@@ -27,6 +27,7 @@ use OCA\AppAPI\Service\UI\TopMenuService;
 use OCP\AppFramework\Db\DoesNotExistException;
 use OCP\AppFramework\Db\MultipleObjectsReturnedException;
 use OCP\DB\Exception;
+use OCP\IAppConfig;
 use OCP\ICache;
 use OCP\ICacheFactory;
 use OCP\IConfig;
@@ -60,6 +61,7 @@ class ExAppService {
 		private readonly ExAppDeployOptionsService $deployOptionsService,
 		private readonly ExAppSetupCheckService $setupCheckService,
 		private readonly IConfig $config,
+		private readonly IAppConfig $appConfig,
 		private readonly AuditLogger $auditLogger,
 	) {
 		if ($cacheFactory->isAvailable()) {
@@ -180,6 +182,9 @@ class ExAppService {
 		$exApp->setEnabled(1);
 		$status = $exApp->getStatus();
 		$status['error'] = '';
+		if (($status['action'] ?? '') !== 'init') {
+			$status['action'] = '';  // left by a failed deployment
+		}
 		$exApp->setStatus($status);
 		return $this->updateExApp($exApp, ['enabled', 'status']);
 	}
@@ -455,7 +460,10 @@ class ExAppService {
 	}
 
 	public function waitInitStepFinish(string $appId): string {
-		do {
+		// getAllValues also finds the value that the settings page stores as lazy
+		$timeoutMinutes = (int)($this->appConfig->getAllValues(Application::APP_ID, 'init_timeout')['init_timeout'] ?? 40);
+		$timeoutMinutes = $timeoutMinutes > 0 ? $timeoutMinutes : 40;
+		while (true) {
 			$exApp = $this->getExApp($appId);
 			if ($exApp === null) {
 				return sprintf('ExApp %s not found.', $appId);
@@ -464,9 +472,20 @@ class ExAppService {
 			if (isset($status['error']) && $status['error'] !== '') {
 				return sprintf('ExApp %s initialization step failed. Error: %s', $appId, $status['error']);
 			}
+			if ($status['init'] === 100) {
+				return '';
+			}
+			if (!$exApp->getEnabled()) {
+				return sprintf('ExApp %s was disabled during its initialization.', $appId);
+			}
+			// ExAppInitStatusCheckJob does the same, but background jobs can be off
+			if (isset($status['init_start_time']) && time() >= $status['init_start_time'] + $timeoutMinutes * 60) {
+				$error = sprintf('ExApp %s initialization timed out (%dm)', $appId, $timeoutMinutes);
+				$this->setStatusError($exApp, $error);
+				return $error;
+			}
 			usleep(100000); // 0.1s
-		} while ($status['init'] !== 100);
-		return '';
+		}
 	}
 
 	public function setStatusError(ExApp $exApp, string $error): void {

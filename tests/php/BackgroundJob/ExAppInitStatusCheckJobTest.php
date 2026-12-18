@@ -17,6 +17,7 @@ use OCA\AppAPI\Service\ExAppService;
 use OCP\AppFramework\Utility\ITimeFactory;
 use OCP\IAppConfig;
 use PHPUnit\Framework\Attributes\DataProvider;
+use PHPUnit\Framework\Attributes\TestWith;
 use PHPUnit\Framework\MockObject\MockObject;
 use PHPUnit\Framework\TestCase;
 use ReflectionMethod;
@@ -118,12 +119,24 @@ class ExAppInitStatusCheckJobTest extends TestCase {
 			'deploy_start_time' => self::NOW - 86400, 'init_start_time' => self::NOW - 39 * 60]);
 	}
 
-	public function testInitializationPastTheTimeoutStillGetsAnError(): void {
+	#[TestWith(['init'])]
+	#[TestWith([''])]  // enabled by hand after an interrupted update
+	public function testInitializationPastTheTimeoutStillGetsAnError(string $action): void {
 		$this->service->expects(self::once())->method('setAppInitProgress')
 			->with(self::anything(), 0, self::stringContains('initialization timed out'));
 		$this->exAppService->expects(self::never())->method('setAppDeployProgress');
 
-		$this->runJob(['deploy' => 100, 'init' => 50, 'action' => 'init', 'type' => 'install', 'error' => '',
+		$this->runJob(['deploy' => 100, 'init' => 50, 'action' => $action, 'type' => 'install', 'error' => '',
 			'deploy_start_time' => self::NOW - 86400, 'init_start_time' => self::NOW - 40 * 60]);
+	}
+
+	#[TestWith(['deploy'])]
+	#[TestWith(['healthcheck'])]
+	public function testARunningUpdateDoesNotGetTheTimeoutOfTheInstalledVersion(string $action): void {
+		$this->service->expects(self::never())->method('setAppInitProgress');
+		$this->exAppService->expects(self::never())->method('setAppDeployProgress');
+
+		$this->runJob(['deploy' => 0, 'init' => 0, 'action' => $action, 'type' => 'update', 'error' => '',
+			'deploy_start_time' => self::NOW - 60, 'init_start_time' => self::NOW - 86400]);
 	}
 }

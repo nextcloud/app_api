@@ -28,6 +28,7 @@ use OCA\AppAPI\Service\UI\SettingsService;
 use OCA\AppAPI\Service\UI\TopMenuService;
 use OCP\AppFramework\Db\DoesNotExistException;
 use OCP\DB\Exception;
+use OCP\IAppConfig;
 use OCP\ICache;
 use OCP\ICacheFactory;
 use OCP\IConfig;
@@ -138,6 +139,41 @@ class ExAppCachesTest extends TestCase {
 		$mapper->method('findByAppId')->willThrowException(new DoesNotExistException(''));
 
 		self::assertSame('ExApp test_app not found.', $this->newService(ExAppService::class, $mapper)->waitInitStepFinish('test_app'));
+	}
+
+	#[DataProvider('initializations')]
+	public function testWaitingForTheInitStepDoesNotLastForever(int $enabled, array $status, array $config, string $expected, string $storedError): void {
+		$exApp = self::exApp('1.0.0');
+		$exApp->setEnabled($enabled);
+		$exApp->setStatus($status + ['action' => 'init', 'init' => 10, 'error' => '']);
+		$finished = self::exApp('1.0.0');
+		$finished->setStatus(['init' => 100, 'error' => '']);
+		$mapper = $this->createMock(ExAppMapper::class);
+		$mapper->method('findByAppId')->willReturnOnConsecutiveCalls($exApp, $finished);
+		$appConfig = $this->createMock(IAppConfig::class);
+		$appConfig->method('getAllValues')->with('app_api', 'init_timeout')->willReturn($config);
+
+		self::assertSame($expected, $this->newService(ExAppService::class, $mapper, $appConfig)->waitInitStepFinish('test_app'));
+		self::assertSame($storedError, $exApp->getStatus()['error']);
+	}
+
+	/**
+	 * @return array<string, array{int, array<string, int|string>, array<string, string>, string, string}> an empty result means that it waited until the end
+	 */
+	public static function initializations(): array {
+		$startedAgo = static fn (int $minutes): array => ['init_start_time' => time() - $minutes * 60];
+		$timedOut = static fn (int $minutes): string => sprintf('ExApp test_app initialization timed out (%dm)', $minutes);
+		return [
+			'disabled meanwhile' => [0, [], [], 'ExApp test_app was disabled during its initialization.', ''],
+			'finished, then disabled' => [0, ['init' => 100], [], '', ''],
+			'failed, then disabled' => [0, ['error' => 'no model'], [], 'ExApp test_app initialization step failed. Error: no model', 'no model'],
+			'past the default timeout' => [1, $startedAgo(40), [], $timedOut(40), $timedOut(40)],
+			'within the default timeout' => [1, $startedAgo(39), [], '', ''],
+			'past the timeout of the settings' => [1, $startedAgo(2), ['init_timeout' => '2'], $timedOut(2), $timedOut(2)],
+			'within the timeout of the settings' => [1, $startedAgo(119), ['init_timeout' => '120'], '', ''],
+			'invalid setting' => [1, $startedAgo(39), ['init_timeout' => '0'], '', ''],
+			'setting is not a number' => [1, $startedAgo(39), ['init_timeout' => 'abc'], '', ''],
+		];
 	}
 
 	public function testDisablingAnExAppResetsTheListOfTaskProcessingProviders(): void {

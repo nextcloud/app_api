@@ -32,6 +32,7 @@ use OCP\IUserSession;
 use OCP\L10N\IFactory;
 use OCP\Security\Bruteforce\IThrottler;
 use PHPUnit\Framework\Attributes\DataProvider;
+use PHPUnit\Framework\Attributes\TestWith;
 use PHPUnit\Framework\MockObject\MockObject;
 use PHPUnit\Framework\TestCase;
 use Psr\Log\LoggerInterface;
@@ -700,5 +701,28 @@ class AppAPIServiceTest extends TestCase {
 		$this->auditLogger->expects(self::never())->method('log');
 
 		self::assertFalse($this->service->validateExAppRequestToNC($this->createRequestForUser('', 'alice', 'any_secret')));
+	}
+
+	#[TestWith([100])]
+	#[TestWith([0])]  // starts an initialization otherwise
+	public function testALateInitReportOfTheOldContainerDoesNotEndTheUpdate(int $progress): void {
+		$exApp = $this->createExApp(enabled: false, version: '2.0.0');
+		$status = ['deploy' => 0, 'init' => 100, 'action' => 'deploy', 'type' => 'update', 'error' => ''];
+		$exApp->setStatus($status);
+		$this->exAppService->expects(self::never())->method('updateExApp');
+		$this->exAppService->expects(self::never())->method('enableExAppInternal');
+
+		$this->service->setAppInitProgress($exApp, $progress);
+
+		self::assertSame($status, $exApp->getStatus());
+	}
+
+	public function testTheInitializationStartsAfterTheDeploymentOfAnUpdate(): void {
+		$exApp = $this->createExApp(enabled: false, version: '2.0.0');
+		$exApp->setStatus(['deploy' => 100, 'init' => 100, 'action' => 'healthcheck', 'type' => 'update', 'error' => '']);
+
+		$this->service->setAppInitProgress($exApp, 0);
+
+		self::assertSame(['init', 0], [$exApp->getStatus()['action'], $exApp->getStatus()['init']]);
 	}
 }

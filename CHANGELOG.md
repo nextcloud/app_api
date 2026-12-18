@@ -53,6 +53,7 @@ and this project adheres to [Semantic Versioning](http://semver.org/).
 - After enabling or disabling an app or using maintenance mode, ExApps are no longer shown or used as they were up to a day earlier. #1281
 - The AI providers of a disabled ExApp are no longer offered. #1281
 - Installing, updating or enabling an ExApp no longer fails when a database replica is slightly behind. #1284
+- An ExApp keeps running until its new image is downloaded, and a failed update can be repeated. #1277
 
 ## [34.0.0]
 

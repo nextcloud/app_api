@@ -29,6 +29,7 @@ use OCA\AppAPI\Service\UI\StylesService;
 use OCA\AppAPI\Service\UI\TopMenuService;
 use OCP\AppFramework\Db\DoesNotExistException;
 use OCP\DB\Exception;
+use OCP\IAppConfig;
 use OCP\ICacheFactory;
 use OCP\IConfig;
 use OCP\IUserManager;
@@ -68,6 +69,7 @@ class ExAppServiceAuditLogTest extends TestCase {
 			$this->createMock(ExAppDeployOptionsService::class),
 			$this->createMock(ExAppSetupCheckService::class),
 			$this->createMock(IConfig::class),
+			$this->createMock(IAppConfig::class),
 			$this->auditLogger,
 		);
 	}

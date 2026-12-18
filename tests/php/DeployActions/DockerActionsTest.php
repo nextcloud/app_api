@@ -13,7 +13,9 @@ use GuzzleHttp\Client;
 use GuzzleHttp\Handler\MockHandler;
 use GuzzleHttp\HandlerStack;
 use GuzzleHttp\Psr7\NoSeekStream;
+use GuzzleHttp\Psr7\PumpStream;
 use GuzzleHttp\Psr7\Response;
+use GuzzleHttp\Psr7\Utils;
 use OCA\AppAPI\AppInfo\Application;
 use OCA\AppAPI\Db\DaemonConfig;
 use OCA\AppAPI\Db\ExApp;
@@ -30,28 +32,35 @@ use OCP\Security\ICrypto;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\MockObject\MockObject;
 use PHPUnit\Framework\TestCase;
+use Psr\Http\Message\StreamInterface;
 use Psr\Log\LoggerInterface;
 use ReflectionMethod;
 use ReflectionProperty;
+use RuntimeException;
 
 class DockerActionsTest extends TestCase {
 	private DockerActions $dockerActions;
 	private IAppConfig&MockObject $appConfig;
 	private LoggerInterface&MockObject $logger;
+	private ExAppService&MockObject $exAppService;
 
 	protected function setUp(): void {
 		parent::setUp();
 
 		$this->appConfig = $this->createMock(IAppConfig::class);
 		$this->logger = $this->createMock(LoggerInterface::class);
+		$this->exAppService = $this->createMock(ExAppService::class);
 		$this->dockerActions = $this->createDockerActions($this->createMock(IConfig::class), $this->createMock(ICertificateManager::class));
 	}
 
-	private function createDockerActions(IConfig $config, ICertificateManager $certificateManager): DockerActions {
+	/**
+	 * @param list<non-empty-string> $mockedMethods
+	 */
+	private function createDockerActions(IConfig $config, ICertificateManager $certificateManager, array $mockedMethods = []): DockerActions&MockObject {
 		$crypto = $this->createMock(ICrypto::class);
 		$crypto->method('decrypt')->willReturnCallback(static fn (string $value): string => substr($value, strlen('encrypted:')));
 
-		return new DockerActions(
+		return $this->getMockBuilder(DockerActions::class)->onlyMethods($mockedMethods)->setConstructorArgs([
 			$this->logger,
 			$this->appConfig,
 			$config,
@@ -59,10 +68,10 @@ class DockerActionsTest extends TestCase {
 			$this->createMock(IAppManager::class),
 			$this->createMock(IURLGenerator::class),
 			$this->createMock(AppAPICommonService::class),
-			$this->createMock(ExAppService::class),
+			$this->exAppService,
 			$crypto,
 			$this->createMock(ExAppDeployOptionsService::class),
-		);
+		])->getMock();
 	}
 
 	private const PULL_BROKEN_MID_STREAM = '{"status":"Pulling fs layer","id":"abc"}' . "\n"
@@ -110,21 +119,19 @@ class DockerActionsTest extends TestCase {
 
 	public static function extendedImageFailureProvider(): array {
 		return [
-			'extended image breaks mid-pull' => [
-				new Response(200, [], self::PULL_BROKEN_MID_STREAM),
-				'Failed to pull image ghcr.io/test/app:1.0-cuda: short read: unexpected EOF, trying the base image',
-			],
 			'registry error for the extended image' => [
 				new Response(500, [], '{"message":"connection refused"}'),
 				'Failed to pull image ghcr.io/test/app:1.0-cuda, status code 500: connection refused, trying the base image',
 			],
 			'no extended image' => [new Response(404, [], '{"message":"ghcr.io/test/app:1.0-cuda: not found"}'), null],
+			'no extended image for this platform, Docker 27' => [new Response(200, [], '{"status":"Pulling from test/app","id":"1.0-cuda"}' . "\n"
+				. '{"errorDetail":{"message":"no matching manifest for linux/arm64/v8 in the manifest list entries"},"error":"no matching manifest for linux/arm64/v8 in the manifest list entries"}' . "\n"), null],
 		];
 	}
 
 	#[DataProvider('extendedImageFailureProvider')]
 	public function testPullImageFallsBackToTheBaseImage(Response $extendedResponse, ?string $warning): void {
-		$handler = $this->mockDockerResponses($extendedResponse, new Response(200, [], self::PULL_COMPLETE));
+		$handler = $this->mockDockerResponses($extendedResponse, new Response(200, [], self::PULL_COMPLETE), new Response(200));
 		$this->logger->expects($warning === null ? self::never() : self::once())->method('warning')->with($warning ?? '');
 		$imageParams = ['image_src' => 'ghcr.io', 'image_name' => 'test/app', 'image_tag' => '1.0'];
 		$daemonConfig = new DaemonConfig(['deploy_config' => ['computeDevice' => ['id' => 'cuda']]]);
@@ -133,6 +140,22 @@ class DockerActionsTest extends TestCase {
 		self::assertSame('', $this->dockerActions->pullImage('http://localhost', $imageParams, new ExApp(), 0, 94, $daemonConfig, $imageId));
 		self::assertSame('ghcr.io/test/app:1.0', $imageId);
 		self::assertSame(0, $handler->count());
+	}
+
+	#[DataProvider('brokenDownloadProvider')]
+	public function testPullImageDoesNotReplaceABrokenExtendedImageWithTheBaseImage(StreamInterface $body, string $error): void {
+		$this->mockDockerResponses(new Response(200, [], $body), new Response(404));
+		$daemonConfig = new DaemonConfig(['deploy_config' => ['computeDevice' => ['id' => 'cuda']]]);
+		$imageId = '';
+
+		self::assertStringContainsString($error, $this->dockerActions->pullImage(
+			'http://localhost', ['image_src' => 'ghcr.io', 'image_name' => 'test/app', 'image_tag' => '1.0'], new ExApp(), 0, 94, $daemonConfig, $imageId,
+		));
+		self::assertSame('ghcr.io/test/app:1.0-cuda', $imageId);
+	}
+
+	public static function brokenDownloadProvider(): array {
+		return ['Docker reports it' => [Utils::streamFor(self::PULL_BROKEN_MID_STREAM), 'short read: unexpected EOF']] + self::interruptedPullProvider();
 	}
 
 	public function testGetDockerApiVersionReturnsDefaultWhenNoConfigSet(): void {
@@ -257,6 +280,96 @@ class DockerActionsTest extends TestCase {
 		self::assertSame($expected, $shouldPullImage->invoke($this->dockerActions, $imageParams, $daemonConfig));
 	}
 
+	#[DataProvider('interruptedPullProvider')]
+	public function testPullImageReportsALostConnection(StreamInterface $body, string $error): void {
+		$this->mockDockerResponses(new Response(200, [], $body), new Response(404));
+		$imageId = '';
+
+		self::assertStringContainsString($error, $this->dockerActions->pullImage(
+			'http://localhost', ['image_src' => 'ghcr.io', 'image_name' => 'test/app', 'image_tag' => '1.0'], new ExApp(), 0, 94, new DaemonConfig(['deploy_config' => []]), $imageId,
+		));
+	}
+
+	public static function interruptedPullProvider(): array {
+		return [
+			'the stream just ends' => [Utils::streamFor('{"status":"Downloading","id":"abc"}' . "\n"), 'the download was interrupted'],
+			'the stream cannot be read' => [new PumpStream(static fn () => throw new RuntimeException('Unable to read from stream')), 'Unable to read from stream'],
+		];
+	}
+
+	public function testPullImageReportsAMissingImageOfALocalRegistry(): void {
+		$this->mockDockerResponses(new Response(404));
+		$daemonConfig = new DaemonConfig(['deploy_config' => ['registries' => [['from' => 'ghcr.io', 'to' => 'local']]]]);
+		$imageId = '';
+
+		self::assertStringContainsString(
+			'ghcr.io/nextcloud/test-deploy:release not found',
+			$this->dockerActions->pullImage('http://localhost', ['image_src' => 'ghcr.io', 'image_name' => 'nextcloud/test-deploy', 'image_tag' => 'release'], new ExApp(), 0, 94, $daemonConfig, $imageId),
+		);
+	}
+
+	/**
+	 * @param list<Response> $responses
+	 */
+	#[DataProvider('pullWithoutProgressProvider')]
+	public function testPullImageWithoutProgressDoesNotWriteTheStatus(string $registry, array $responses, string $computeDevice = 'cpu'): void {
+		$this->mockDockerResponses(...$responses);
+		$this->exAppService->expects(self::never())->method('setAppDeployProgress');
+		$daemonConfig = new DaemonConfig(['deploy_config' => ['registries' => [['from' => 'ghcr.io', 'to' => $registry]], 'computeDevice' => ['id' => $computeDevice]]]);
+		$imageId = '';
+
+		self::assertSame('', $this->dockerActions->pullImage('http://localhost', ['image_src' => 'ghcr.io', 'image_name' => 'test/app', 'image_tag' => '1.0'], new ExApp(), 0, 0, $daemonConfig, $imageId));
+	}
+
+	/**
+	 * @return array<string, array{0: string, 1: list<Response>, 2?: string}>
+	 */
+	public static function pullWithoutProgressProvider(): array {
+		return [
+			'pulled' => ['ghcr.io', [new Response(200, [], self::PULL_COMPLETE), new Response(200)]],
+			'on the host' => ['local', [new Response(404), new Response(200)]],
+			'on the host, for the compute device' => ['local', [new Response(200)], 'cuda'],
+		];
+	}
+
+	public function testAnInstallationReportsTheProgressOfTheDownload(): void {
+		$this->dockerActions = $this->createDockerActions($this->createMock(IConfig::class), $this->createMock(ICertificateManager::class), ['initGuzzleClient', 'removeExApp']);
+		$this->dockerActions->method('removeExApp')->willReturn('stop here');
+		$this->mockDockerResponses(new Response(200, [], self::PULL_COMPLETE), new Response(200));
+		$progress = [];
+		$this->exAppService->method('setAppDeployProgress')->willReturnCallback(function (ExApp $exApp, int $percent) use (&$progress): void {
+			$progress[] = $percent;
+		});
+
+		$this->dockerActions->deployExApp(new ExApp(), new DaemonConfig(['deploy_config' => ['harp' => []]]), [
+			'image_params' => ['image_src' => 'ghcr.io', 'image_name' => 'test/app', 'image_tag' => '1.0'], 'container_params' => ['name' => 'test_app'],
+		]);
+
+		self::assertSame([0, 94, 95], $progress);
+	}
+
+	#[DataProvider('pulledImageProvider')]
+	public function testDeployExAppPullsTheImageUnlessTheCallerDid(?string $imageId, int $pulls): void {
+		$this->dockerActions = $this->createDockerActions($this->createMock(IConfig::class), $this->createMock(ICertificateManager::class), ['initGuzzleClient', 'pullImage', 'removeExApp']);
+		$this->dockerActions->expects(self::exactly($pulls))->method('pullImage')
+			->willReturnCallback(function (string $dockerUrl, array $params, ExApp $exApp, int $startPercent, int $maxPercent, DaemonConfig $daemonConfig, string &$pulledImageId): string {
+				$pulledImageId = 'ghcr.io/test/app:1.0';
+				return '';
+			});
+		$handler = $this->mockDockerResponses(new Response(500));
+
+		$this->dockerActions->deployExApp(new ExApp(), new DaemonConfig(['deploy_config' => ['harp' => []]]), ['image_params' => [], 'container_params' => ['name' => 'test_app']], $imageId);
+
+		self::assertSame($imageId ?? 'ghcr.io/test/app:1.0', json_decode((string)$handler->getLastRequest()->getBody(), true)['image_id']);
+	}
+
+	/**
+	 * @return array<string, array{?string, int}>
+	 */
+	public static function pulledImageProvider(): array {
+		return ['install' => [null, 1], 'update' => ['ghcr.io/test/app:2.0', 0]];
+	}
+
 	public function testBuildDeployParamsRoundsTheResourceLimits(): void {
 		// What the admin settings store for a CPU limit of 1.07.
 		$daemonConfig = new DaemonConfig(['deploy_config' => [
@@ -313,7 +426,7 @@ class DockerActionsTest extends TestCase {
 
 		$this->dockerActions->initGuzzleClient($daemonConfig);
 
-		$guzzleClient = (new ReflectionProperty($this->dockerActions, 'guzzleClient'))->getValue($this->dockerActions);
+		$guzzleClient = (new ReflectionProperty(DockerActions::class, 'guzzleClient'))->getValue($this->dockerActions);
 		self::assertNull($guzzleClient->getConfig('auth'));
 		self::assertSame('', $guzzleClient->getConfig('headers')['harp-shared-key']);
 	}
@@ -339,7 +452,7 @@ class DockerActionsTest extends TestCase {
 			'deploy_config' => ['haproxy_password' => 'encrypted:a_shared_key', 'harp' => ['docker_socket_port' => 24000]],
 		]));
 
-		$guzzleClient = (new ReflectionProperty($dockerActions, 'guzzleClient'))->getValue($dockerActions);
+		$guzzleClient = (new ReflectionProperty(DockerActions::class, 'guzzleClient'))->getValue($dockerActions);
 		self::assertSame($expectedVerify, $guzzleClient->getConfig('verify'));
 		self::assertSame('a_shared_key', $guzzleClient->getConfig('headers')['harp-shared-key']);
 	}

@@ -9,6 +9,7 @@ declare(strict_types=1);
 
 namespace OCA\AppAPI\Command\ExApp;
 
+use OCA\AppAPI\Db\ExApp;
 use OCA\AppAPI\DeployActions\DockerActions;
 use OCA\AppAPI\DeployActions\KubernetesActions;
 use OCA\AppAPI\DeployActions\ManualActions;
@@ -18,6 +19,7 @@ use OCA\AppAPI\Service\AppAPIService;
 use OCA\AppAPI\Service\DaemonConfigService;
 use OCA\AppAPI\Service\ExAppDeployOptionsService;
 use OCA\AppAPI\Service\ExAppService;
+use OCA\AppAPI\Service\HarpService;
 use Psr\Log\LoggerInterface;
 use Symfony\Component\Console\Command\Command;
 use Symfony\Component\Console\Input\InputArgument;
@@ -38,6 +40,7 @@ class Update extends Command {
 		private readonly ExAppArchiveFetcher $exAppArchiveFetcher,
 		private readonly ExAppFetcher $exAppFetcher,
 		private readonly ExAppDeployOptionsService $exAppDeployOptionsService,
+		private readonly HarpService $harpService,
 	) {
 		parent::__construct();
 	}
@@ -67,12 +70,32 @@ class Update extends Command {
 			$output->writeln('<error>The "--all" flag is mutually exclusive with specifying app</error>');
 			return 1;
 		} elseif ($input->getOption('all')) {
-			$appsWithUpdates = $this->exAppFetcher->getExAppsWithUpdates();
+			$initFailures = [];
+			// A running ExApp is not replaced for the version it already has, even if its last update failed
+			$appsWithUpdates = array_filter($this->exAppFetcher->getExAppsWithUpdates(), function (array $app) use (&$initFailures): bool {
+				$exApp = $this->exAppService->getExApp($app['id']);
+				if (!$exApp?->getEnabled() || $exApp->getVersion() !== $app['releases'][0]['version']) {
+					return true;
+				}
+				$status = $exApp->getStatus();
+				if (($status['action'] ?? '') === 'deploy') {
+					return true;  // an interrupted update, its old container can already be stopped
+				}
+				if (($status['action'] ?? '') === 'init' && !empty($status['error'])) {
+					$initFailures[$app['id']] = $status['error'];
+				}
+				return false;
+			});
 			if ($input->getOption('showonly')) {
 				foreach ($appsWithUpdates as $appWithUpdate) {
 					$output->writeln($appWithUpdate['id'] . ' new version available: ' . $appWithUpdate['releases'][0]['version']);
 				}
 				return 0;
+			}
+			if (!$input->getOption('silent')) {
+				foreach ($initFailures as $appId => $error) {
+					$output->writeln(sprintf('ExApp %s initialization failed, repeat the update with "occ app_api:app:update %s". Error: %s', $appId, $appId, $error));
+				}
 			}
 			$return = 0;
 			foreach ($appsWithUpdates as $appWithUpdate) {
@@ -104,7 +127,7 @@ class Update extends Command {
 		}
 		$appId = $appInfo['id'];  # value from $appInfo should have higher priority
 
-		$exApp = $this->exAppService->getExApp($appId);
+		$exApp = $this->exAppService->getExApp($appId, fromPrimary: true);
 		if ($exApp === null) {
 			$this->logger->error(sprintf('ExApp %s not found.', $appId));
 			if ($outputConsole) {
@@ -114,11 +137,9 @@ class Update extends Command {
 		}
 
 		$includeDisabledApps = $input->getOption('include-disabled');
-		if ($input->getOption('all') && !$exApp->getEnabled() && !$includeDisabledApps) {
-			$this->logger->info(sprintf('ExApp %s is disabled. Update skipped (use --include-disabled to update disabled apps).', $appId));
-			if ($outputConsole) {
-				$output->writeln(sprintf('ExApp %s is disabled. Update skipped (use --include-disabled to update disabled apps).', $appId));
-			}
+		$skipDisabled = $input->getOption('all') && !$includeDisabledApps;
+		if ($skipDisabled && !$exApp->getEnabled()) {
+			$this->reportSkipped($appId, $output, $outputConsole);
 			return 0;
 		}
 
@@ -152,19 +173,81 @@ class Update extends Command {
 			return 2;
 		}
 
-		if ($exApp->getVersion() === $appInfo['version']) {
-			$this->logger->warning(sprintf('ExApp %s is already updated (%s)', $appId, $appInfo['version']));
-			if ($outputConsole) {
-				$output->writeln(sprintf('ExApp %s is already updated (%s)', $appId, $appInfo['version']));
-			}
+		if ($this->isAlreadyUpdated($exApp, $appInfo['version'], $output, $outputConsole)) {
 			return 0;
 		}
 
-		$status = $exApp->getStatus();
-		$status['type'] = 'update';
-		$status['error'] = '';
-		$exApp->setStatus($status);
-		$this->exAppService->updateExApp($exApp, ['status']);
+		$oldStatus = $exApp->getStatus();
+		$exApp->setStatus(['type' => 'update'] + $oldStatus);
+		$this->exAppService->setAppDeployProgress($exApp, 0);
+		if ($exApp->getEnabled()) {
+			// HaRP sends the version it knows with each request, and the running ExApp can refuse another one
+			$this->harpService->harpExAppUpdate($daemonConfig, $exApp, true);
+		}
+
+		$appInfo['port'] = $exApp->getPort();
+		$appInfo['secret'] = $exApp->getSecret();
+		$isDocker = $daemonConfig->getAcceptsDeployId() === $this->dockerActions->getAcceptsDeployId();
+		$deployParams = [];
+		$imageId = '';
+		$pullError = '';
+		if ($isDocker) {
+			// Pull the new image before touching the running ExApp, so a failed pull can simply be retried.
+			// Without progress (0 to 0): each write would put back the status from before the download.
+			$deployParams = $this->dockerActions->buildDeployParams($daemonConfig, $appInfo);
+			$this->dockerActions->initGuzzleClient($daemonConfig);
+			$pullError = $this->dockerActions->pullImage(
+				$this->dockerActions->buildDockerUrl($daemonConfig), $deployParams['image_params'], $exApp, 0, 0, $daemonConfig, $imageId
+			);
+		}
+
+		$oldVersion = $exApp->getVersion();
+		$exApp = $this->exAppService->getExApp($appId, fromPrimary: true);
+		if ($exApp === null) {
+			$this->logger->error(sprintf('ExApp %s was removed during the update.', $appId));
+			if ($outputConsole) {
+				$output->writeln(sprintf('ExApp %s was removed during the update.', $appId));
+			}
+			return 1;
+		}
+		// Another update was faster, also to a newer version, except on a manual-install daemon, where the new version already runs and reports itself
+		if ($exApp->getVersion() !== $oldVersion && $daemonConfig->getAcceptsDeployId() !== $this->manualActions->getAcceptsDeployId()
+			&& version_compare($exApp->getVersion(), $appInfo['version'], '>=')
+			&& $this->isAlreadyUpdated($exApp, $exApp->getVersion(), $output, $outputConsole)) {
+			return 0;
+		}
+		$disabledMeanwhile = $skipDisabled && !$exApp->getEnabled();
+		// Not when an initialization finished meanwhile (type ''), or another update stored its version and failed
+		if (($pullError !== '' || $disabledMeanwhile) && $exApp->getStatus()['type'] === 'update' && $exApp->getVersion() === $oldVersion) {
+			$exApp->setStatus($oldStatus);
+		}
+		if ($pullError !== '') {
+			$this->logger->error(sprintf('ExApp %s deployment update failed. Error: %s', $appId, $pullError));
+			if ($outputConsole) {
+				$output->writeln(sprintf('ExApp %s deployment update failed. Error: %s', $appId, $pullError));
+			}
+			$this->exAppService->setStatusError($exApp, $pullError);
+			return 1;
+		}
+		if ($disabledMeanwhile) {
+			$this->exAppService->updateExApp($exApp, ['status']);
+			$this->reportSkipped($appId, $output, $outputConsole);
+			return 0;
+		}
+
+		// First of all changes, so that an update that runs at the same time stops
+		if (!$this->exAppService->updateExAppInfo($exApp, $appInfo)) {
+			$this->logger->error(sprintf('Failed to update ExApp %s info', $appId));
+			if ($outputConsole) {
+				$output->writeln(sprintf('Failed to update ExApp %s info', $appId));
+			}
+			$this->exAppService->setStatusError($exApp, 'Failed to update info');
+			return 1;
+		}
+		// An initialization that finished during the download, or another failed update, has reset the status.
+		// With init 100 the old container cannot reset it again when its initialization finishes later.
+		$exApp->setStatus(['type' => 'update', 'init' => 100] + $exApp->getStatus());
+		$this->exAppService->setAppDeployProgress($exApp, 0);
 
 		$wasEnabled = $exApp->getEnabled();
 		if ($wasEnabled) {
@@ -196,23 +279,11 @@ class Update extends Command {
 			}
 		}
 
-		if (!$this->exAppService->updateExAppInfo($exApp, $appInfo)) {
-			$this->logger->error(sprintf('Failed to update ExApp %s info', $appId));
-			if ($outputConsole) {
-				$output->writeln(sprintf('Failed to update ExApp %s info', $appId));
-			}
-			$this->exAppService->setStatusError($exApp, 'Failed to update info');
-			return 1;
-		}
-
-		$appInfo['port'] = $exApp->getPort();
-		$appInfo['secret'] = $exApp->getSecret();
 		$auth = [];
 		$harpK8sUrl = null;
 		$k8sRoles = [];
-		if ($daemonConfig->getAcceptsDeployId() === $this->dockerActions->getAcceptsDeployId()) {
-			$deployParams = $this->dockerActions->buildDeployParams($daemonConfig, $appInfo);
-			$deployResult = $this->dockerActions->deployExApp($exApp, $daemonConfig, $deployParams);
+		if ($isDocker) {
+			$deployResult = $this->dockerActions->deployExApp($exApp, $daemonConfig, $deployParams, $imageId);
 			if ($deployResult) {
 				$this->logger->error(sprintf('ExApp %s deployment update failed. Error: %s', $appId, $deployResult));
 				if ($outputConsole) {
@@ -295,6 +366,11 @@ class Update extends Command {
 			);
 		}
 
+		if ($harpK8sUrl === null) {
+			// HaRP can still have the address and the version of the old container
+			$this->harpService->harpExAppUpdate($daemonConfig, $exApp, false);
+		}
+
 		if (!$this->service->heartbeatExApp($exAppUrl, $auth, $appId)) {
 			$this->logger->error(sprintf('ExApp %s heartbeat check failed. Make sure that Nextcloud instance and ExApp can reach it other.', $appId));
 			if ($outputConsole) {
@@ -313,31 +389,51 @@ class Update extends Command {
 		}
 
 		$this->service->dispatchExAppInitInternal($exApp);
-		if ($input->getOption('wait-finish')) {
-			$error = $this->exAppService->waitInitStepFinish($appId);
-			if ($error) {
-				$output->writeln($error);
-				return 1;
+		$disableAgain = $includeDisabledApps && !$wasEnabled;
+		$initError = '';
+		if ($input->getOption('wait-finish') || $disableAgain) {  // disabling stops the container, also during the initialization
+			$initError = $this->exAppService->waitInitStepFinish($appId);
+		}
+		if ($initError) {
+			$output->writeln($initError);
+		} else {
+			$this->logger->info(sprintf('ExApp %s successfully updated.', $appId));
+			if ($outputConsole) {
+				$output->writeln(sprintf('ExApp %s successfully updated.', $appId));
 			}
 		}
-		$this->logger->info(sprintf('ExApp %s successfully updated.', $appId));
-		if ($outputConsole) {
-			$output->writeln(sprintf('ExApp %s successfully updated.', $appId));
-		}
 
-		if ($includeDisabledApps) {
+		if ($disableAgain) {
 			$exApp = $this->exAppService->getExApp($appId);
-			if (!$wasEnabled && $exApp->getEnabled()) {
-				if ($this->service->disableExApp($exApp)) {
-					$this->logger->info(sprintf('ExApp %s successfully disabled after update.', $appId));
-					if ($outputConsole) {
-						$output->writeln(sprintf('ExApp %s successfully disabled after update.', $appId));
-					}
+			if ($exApp?->getEnabled() && $this->service->disableExApp($exApp)) {
+				$this->logger->info(sprintf('ExApp %s successfully disabled after update.', $appId));
+				if ($outputConsole) {
+					$output->writeln(sprintf('ExApp %s successfully disabled after update.', $appId));
 				}
 			}
 		}
 
-		return 0;
+		return $initError ? 1 : 0;
 	}
 
+	private function reportSkipped(string $appId, OutputInterface $output, bool $outputConsole): void {
+		$this->logger->info(sprintf('ExApp %s is disabled. Update skipped (use --include-disabled to update disabled apps).', $appId));
+		if ($outputConsole) {
+			$output->writeln(sprintf('ExApp %s is disabled. Update skipped (use --include-disabled to update disabled apps).', $appId));
+		}
+	}
+
+	/**
+	 * The version is stored before the deployment, so a failed update can be repeated for the same version
+	 */
+	private function isAlreadyUpdated(ExApp $exApp, string $version, OutputInterface $output, bool $outputConsole): bool {
+		if ($exApp->getVersion() !== $version || $exApp->isUpdateFailed()) {
+			return false;
+		}
+		$this->logger->warning(sprintf('ExApp %s is already updated (%s)', $exApp->getAppid(), $version));
+		if ($outputConsole) {
+			$output->writeln(sprintf('ExApp %s is already updated (%s)', $exApp->getAppid(), $version));
+		}
+		return true;
+	}
 }

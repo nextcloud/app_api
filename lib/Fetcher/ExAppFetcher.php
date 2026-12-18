@@ -169,8 +169,10 @@ class ExAppFetcher extends AppAPIFetcher {
 		$exApps = Server::get(ExAppService::class)->getExAppsById();
 		$appsWithUpdates = array_filter($apps, function (array $app) use ($exApps) {
 			$exApp = $exApps[$app['id']] ?? null;
-			$newestVersion = $app['releases'][0]['version'];
-			return $exApp !== null && isset($app['releases'][0]['version']) && version_compare($newestVersion, $exApp->getVersion(), '>');
+			if ($exApp === null || !isset($app['releases'][0]['version']) || $exApp->isUpdateDeploying()) {
+				return false;
+			}
+			return version_compare($app['releases'][0]['version'], $exApp->getVersion(), $exApp->isUpdateFailed() ? '>=' : '>');
 		});
 		return array_values($appsWithUpdates);
 	}

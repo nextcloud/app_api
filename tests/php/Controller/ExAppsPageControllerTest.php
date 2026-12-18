@@ -354,6 +354,14 @@ class ExAppsPageControllerTest extends TestCase {
 		$this->controller->updateApp('fake_app');
 	}
 
+	public function testUpdateAppCanRepeatAFinishedUpdateForTheSameVersion(): void {
+		$this->registerDockerExApp(true);
+		$this->exAppFetcher->method('getExAppsWithUpdates')->willReturn([['id' => 'fake_app']]);
+		$this->service->method('runOccCommand')->willReturn(true);
+
+		self::assertSame(Http::STATUS_OK, $this->controller->updateApp('fake_app')->getStatus());
+	}
+
 	public function testUpdateAppRefusesADockerSocketProxyExApp(): void {
 		$this->registerDockerExApp(false);
 		$this->exAppFetcher->method('getExAppsWithUpdates')->willReturn([['id' => 'fake_app']]);

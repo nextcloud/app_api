@@ -132,6 +132,22 @@ class ExApp extends Entity implements JsonSerializable {
 		}
 	}
 
+	/**
+	 * The new version is being deployed, ExAppInitStatusCheckJob sets an error if that was interrupted
+	 */
+	public function isUpdateDeploying(): bool {
+		$status = $this->getStatus();
+		return ($status['type'] ?? '') === 'update' && ($status['action'] ?? '') === 'deploy' && empty($status['error']) && isset($status['deploy_start_time']);
+	}
+
+	/**
+	 * Only a finished update resets `type`, and enabling the ExApp by hand after a failed one resets `error` and `action`
+	 */
+	public function isUpdateFailed(): bool {
+		$status = $this->getStatus();
+		return ($status['type'] ?? '') === 'update' && (!empty($status['error']) || empty($status['action']));
+	}
+
 	public function jsonSerialize(): array {
 		return [
 			'id' => $this->getId(),

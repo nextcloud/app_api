@@ -43,7 +43,8 @@ class ExAppInitStatusCheckJob extends TimedJob {
 			$initTimeoutMinutesSetting = $this->getTimeoutMinutes('init_timeout', 40);
 			foreach ($exApps as $exApp) {
 				$status = $exApp->getStatus();
-				if (in_array($status['action'] ?? '', ['deploy', 'healthcheck'], true) && isset($status['deploy_start_time'])
+				$deploying = in_array($status['action'] ?? '', ['deploy', 'healthcheck'], true);
+				if ($deploying && isset($status['deploy_start_time'])
 					&& empty($status['error']) && $now >= $status['deploy_start_time'] + $deployTimeoutMinutes * 60) {
 					// a failing deployment sets its own error, so this one was interrupted
 					$this->exAppService->setAppDeployProgress(
@@ -51,7 +52,8 @@ class ExAppInitStatusCheckJob extends TimedJob {
 					);
 					continue;
 				}
-				if (isset($status['init']) && $status['init'] !== 100) {
+				// During the download of an update the init values are those of the installed version
+				if (!$deploying && isset($status['init']) && $status['init'] !== 100) {
 					if (!isset($status['init_start_time'])) {
 						continue;
 					}
