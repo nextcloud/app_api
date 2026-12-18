@@ -65,7 +65,10 @@ class DockerActions implements IDeployActions {
 		return $daemonConfig->getAcceptsDeployId() === self::DEPLOY_ID && !HarpService::isHarp($daemonConfig->getDeployConfig() ?? []);
 	}
 
-	public function deployExApp(ExApp $exApp, DaemonConfig $daemonConfig, array $params = []): string {
+	/**
+	 * @param string|null $imageId Image already pulled by the caller, skips pulling when set
+	 */
+	public function deployExApp(ExApp $exApp, DaemonConfig $daemonConfig, array $params = [], ?string $imageId = null): string {
 		if (!isset($params['image_params'])) {
 			return 'Missing image_params.';
 		}
@@ -76,11 +79,14 @@ class DockerActions implements IDeployActions {
 		$dockerUrl = $this->buildDockerUrl($daemonConfig);
 		$this->initGuzzleClient($daemonConfig);
 
-		$this->exAppService->setAppDeployProgress($exApp, 0);
-		$imageId = '';
-		$error = $this->pullImage($dockerUrl, $params['image_params'], $exApp, 0, 94, $daemonConfig, $imageId);
-		if ($error) {
-			return $error;
+		if ($imageId === null) {
+			$this->exAppService->setAppDeployProgress($exApp, 0);
+			$pulledImageId = '';
+			$error = $this->pullImage($dockerUrl, $params['image_params'], $exApp, 0, 94, $daemonConfig, $pulledImageId);
+			if ($error) {
+				return $error;
+			}
+			$imageId = $pulledImageId;
 		}
 
 		$this->exAppService->setAppDeployProgress($exApp, 95);
