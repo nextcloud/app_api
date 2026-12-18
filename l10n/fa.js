@@ -27,6 +27,8 @@ OC.L10N.register(
     "AppAPI default deploy daemon \"%s\" is not accessible. Please check the daemon configuration." : "دیمون استقرار پیش‌فرض AppAPI \"%s\" قابل دسترسی نیست. لطفاً پیکربندی دیمون را بررسی کنید.",
     "AppAPI HaRP version check" : "بررسی نسخه HaRP AppAPI",
     "Could not retrieve HaRP version from daemon \"%s\"" : "امکان دریافت نسخه HaRP از دیمون \"%s\" وجود نداشت",
+    "HaRP version for daemon \"%1$s\" is \"%2$s\", which is too old. The minimum required version is \"%3$s\". Please update the daemon to the latest version." : "نسخه HaRP برای دیمون \"%1$s\" \"%2$s\" است که بسیار قدیمی است. حداقل نسخه مورد نیاز \"%3$s\" است. لطفاً دیمون را به آخرین نسخه به‌روزرسانی کنید.",
+    "Failed to check HaRP version for daemon \"%1$s\": %2$s" : "بررسی نسخه HaRP برای دیمون \"%1$s\" ناموفق بود: %2$s",
     "Nextcloud AppAPI" : "نکست‌کلود AppAPI",
     "External Apps management" : "مدیریت برنامه‌های خارجی",
     "Admin options saved" : "گزینه‌های مدیریت ذخیره شد",
