@@ -29,6 +29,8 @@
     "External Apps (Warnings)" : "Aplicații externe (avertismente)",
     "AppAPI HaRP version check" : "Verificarea versiunii HaRP AppAPI",
     "Could not retrieve HaRP version from daemon \"%s\"" : "Versiunea HaRP nu a putut fi obținută de la daemonul „%s”",
+    "HaRP version for daemon \"%1$s\" is \"%2$s\", which is too old. The minimum required version is \"%3$s\". Please update the daemon to the latest version." : "Versiunea HaRP pentru daemonul „%1$s” este „%2$s”, prea veche. Versiunea minimă necesară este „%3$s”. Actualizează daemonul la cea mai recentă versiune.",
+    "Failed to check HaRP version for daemon \"%1$s\": %2$s" : "Versiunea HaRP pentru daemonul „%1$s” nu a putut fi verificată: %2$s",
     "Nextcloud AppAPI" : "Nextcloud AppAPI",
     "External Apps management" : "Gestionarea aplicațiilor externe",
     "Admin options saved" : "Opțiunile de administrare au fost salvate",
