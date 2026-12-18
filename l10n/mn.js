@@ -31,6 +31,8 @@ OC.L10N.register(
     "External Apps (Warnings)" : "Гадаад аппууд (Анхааруулга)",
     "AppAPI HaRP version check" : "AppAPI HaRP хувилбарын шалгалт",
     "Could not retrieve HaRP version from daemon \"%s\"" : "\"%s\" демоноос HaRP хувилбарыг авч чадсангүй",
+    "HaRP version for daemon \"%1$s\" is \"%2$s\", which is too old. The minimum required version is \"%3$s\". Please update the daemon to the latest version." : "\"%1$s\" daemon-ийн HaRP хувилбар \"%2$s\" бөгөөд хэт хуучирсан байна. Шаардагдах хамгийн бага хувилбар нь \"%3$s\". Daemon-ийг хамгийн сүүлийн хувилбарт шинэчлэнэ үү.",
+    "Failed to check HaRP version for daemon \"%1$s\": %2$s" : "\"%1$s\" демоны HaRP хувилбарыг шалгаж чадсангүй: %2$s",
     "Nextcloud AppAPI" : "Nextcloud AppAPI",
     "External Apps management" : "External Apps удирдлага",
     "Admin options saved" : "Админ сонголтууд хадгалагдсан",

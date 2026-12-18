@@ -27,6 +27,8 @@ OC.L10N.register(
     "AppAPI default deploy daemon \"%s\" is not accessible. Please check the daemon configuration." : "Daemon chaguo-msingi ya programu ya kusambaza \"%s\" haipatikani. Tafadhali angalia usanidi wa daemoni.",
     "AppAPI HaRP version check" : "Angalia toleo la AppAPI HaRP",
     "Could not retrieve HaRP version from daemon \"%s\"" : " Haikuweza kupata toleo la HaRP kutoka kwa daemon \"%s\"",
+    "HaRP version for daemon \"%1$s\" is \"%2$s\", which is too old. The minimum required version is \"%3$s\". Please update the daemon to the latest version." : "Toleo la HaRP la daemon \"%1$s\" ni \"%2$s\", ambalo ni nzee sana. Toleo la chini linalohitajika ni \"%3$s\". Tafadhali sasisha daemon hadi toleo jipya zaidi.",
+    "Failed to check HaRP version for daemon \"%1$s\": %2$s" : "Imeshindwa kuangalia toleo la HaRP kwa daemon \"%1$s\": %2$s",
     "Nextcloud AppAPI" : "AppAPI ya Nextcloud ",
     "External Apps management" : "Usimamizi wa Programu za Nje",
     "Admin options saved" : "Chaguo za msimamizi zimehifadhiwa",

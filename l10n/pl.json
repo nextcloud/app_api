@@ -25,6 +25,8 @@
     "AppAPI default deploy daemon \"%s\" is not accessible. Please check the daemon configuration." : "Domyślny demon wdrożeniowy AppAPI \"%s\" jest niedostępny. Sprawdź konfigurację demona.",
     "AppAPI HaRP version check" : "Sprawdzenie wersji HaRP AppAPI",
     "Could not retrieve HaRP version from daemon \"%s\"" : "Nie można pobrać wersji HaRP z demona \"%s\"",
+    "HaRP version for daemon \"%1$s\" is \"%2$s\", which is too old. The minimum required version is \"%3$s\". Please update the daemon to the latest version." : "Wersja HaRP dla demona \"%1$s\" to \"%2$s\" i jest zbyt stara. Minimalna wymagana wersja to \"%3$s\". Zaktualizuj demona do najnowszej wersji.",
+    "Failed to check HaRP version for daemon \"%1$s\": %2$s" : "Nie udało się sprawdzić wersji HaRP dla demona \"%1$s\":%2$s",
     "Nextcloud AppAPI" : "AppAPI Nextcloud",
     "External Apps management" : "Zarządzanie aplikacjami zewnętrznymi",
     "Admin options saved" : "Opcje administracyjne zostały zapisane",

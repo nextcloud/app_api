@@ -27,6 +27,8 @@ OC.L10N.register(
     "AppAPI default deploy daemon \"%s\" is not accessible. Please check the daemon configuration." : "Daemon deploy default AppAPI \"%s\" tidak dapat diakses. Silakan periksa konfigurasi daemon.",
     "AppAPI HaRP version check" : "Pemeriksaan versi HaRP AppAPI",
     "Could not retrieve HaRP version from daemon \"%s\"" : "Tidak dapat mengambil versi HaRP dari daemon \"%s\"",
+    "HaRP version for daemon \"%1$s\" is \"%2$s\", which is too old. The minimum required version is \"%3$s\". Please update the daemon to the latest version." : "Versi HaRP untuk daemon \"%1$s\" adalah \"%2$s\", yang terlalu lama. Versi minimum yang diperlukan adalah \"%3$s\". Silakan perbarui daemon ke versi terbaru.",
+    "Failed to check HaRP version for daemon \"%1$s\": %2$s" : "Gagal memeriksa versi HaRP untuk daemon \"%1$s\": %2$s",
     "Nextcloud AppAPI" : "Nextcloud AppAPI",
     "External Apps management" : "Pengelolaan Aplikasi Eksternal",
     "Admin options saved" : "Opsi admin disimpan",

@@ -31,6 +31,8 @@ OC.L10N.register(
     "External Apps (Warnings)" : "Εξωτερικές Εφαρμογές (Προειδοποιήσεις)",
     "AppAPI HaRP version check" : "Έλεγχος έκδοσης AppAPI HaRP",
     "Could not retrieve HaRP version from daemon \"%s\"" : "Δεν ήταν δυνατή η ανάκτηση της έκδοσης HaRP από την υπηρεσία \"%s\"",
+    "HaRP version for daemon \"%1$s\" is \"%2$s\", which is too old. The minimum required version is \"%3$s\". Please update the daemon to the latest version." : "Η έκδοση HaRP για την υπηρεσία \"%1$s\" είναι η \"%2$s\", η οποία είναι πολύ παλιά. Η ελάχιστη απαιτούμενη έκδοση είναι η \"%3$s\". Παρακαλούμε ενημερώστε την υπηρεσία στην πιο πρόσφατη έκδοση.",
+    "Failed to check HaRP version for daemon \"%1$s\": %2$s" : "Αποτυχία ελέγχου της έκδοσης HaRP για την υπηρεσία \"%1$s\": %2$s",
     "Nextcloud AppAPI" : "Nextcloud AppAPI",
     "External Apps management" : "Διαχείριση Εξωτερικών Εφαρμογών",
     "Admin options saved" : "Οι επιλογές διαχειριστή αποθηκεύτηκαν",
