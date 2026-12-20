@@ -299,7 +299,7 @@ OC.L10N.register(
     "Your apps" : "Jouw apps",
     "Documentation" : "Documentatie",
     "Details" : "Details",
-    "Changelog" : "Wijzigingslog",
+    "Changelog" : "Wijzigingsoverzicht",
     "Active apps" : "Ingeschakelde apps",
     "Disabled apps" : "Uitgeschakelde apps",
     "Updates" : "Updates",
