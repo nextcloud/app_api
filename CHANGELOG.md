@@ -14,6 +14,7 @@ and this project adheres to [Semantic Versioning](http://semver.org/).
 ### Added
 
 - ExApp, deploy daemon and AppAPI settings changes and failed ExApp, HaRP or Talk bot authentication are written to the admin audit log. #1130
+- ExApps can write to the admin audit log with `POST /ocs/v2.php/apps/app_api/api/v1/audit_log`. #1219
 
 ### Changed
 
