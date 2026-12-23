@@ -124,7 +124,7 @@ class SettingsService {
 			$records = $this->cache?->get($cacheKey);
 			if ($records === null) {
 				$records = $this->mapper->findAllEnabled();
-				$this->cache?->set($cacheKey, $records);
+				$this->cache?->set($cacheKey, $records, Application::CACHE_TTL);
 			}
 			return array_map(function ($record) {
 				return new SettingsForm($record);

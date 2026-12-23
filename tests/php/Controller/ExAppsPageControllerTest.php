@@ -135,8 +135,7 @@ class ExAppsPageControllerTest extends TestCase {
 		$this->exAppFetcher->method('get')->willReturn([$this->buildFakeApp()]);
 		$this->exAppFetcher->method('getExAppsWithUpdates')->willReturn([]);
 
-		$this->exAppService->method('getExApp')->willReturn(null);
-		$this->exAppService->method('getExAppsList')->willReturn([]);
+		$this->exAppService->method('getExAppsById')->willReturn([]);
 
 		$this->config->method('getSystemValue')
 			->with('app_install_overwrite', self::anything())
@@ -166,8 +165,7 @@ class ExAppsPageControllerTest extends TestCase {
 		$this->exAppFetcher->method('get')->willReturn([$this->buildFakeApp()]);
 		$this->exAppFetcher->method('getExAppsWithUpdates')->willReturn([]);
 
-		$this->exAppService->method('getExApp')->willReturn(null);
-		$this->exAppService->method('getExAppsList')->willReturn([]);
+		$this->exAppService->method('getExAppsById')->willReturn([]);
 
 		$this->config->method('getSystemValue')
 			->with('app_install_overwrite', self::anything())
@@ -181,6 +179,27 @@ class ExAppsPageControllerTest extends TestCase {
 		self::assertCount(1, $data['apps']);
 		self::assertSame('Fake App (de)', $data['apps'][0]['name']);
 		self::assertSame('Eine Test-App', $data['apps'][0]['description']);
+	}
+
+	public function testListAppsReadsTheInstalledExAppsOnce(): void {
+		$this->exAppFetcher->method('get')->willReturn([$this->buildFakeApp(), $this->buildFakeApp(['id' => 'other_app'])]);
+		$this->exAppFetcher->method('getExAppsWithUpdates')->willReturn([]);
+		$this->exAppService->expects(self::never())->method('getExApp');
+		$this->exAppService->expects(self::once())->method('getExAppsById')->willReturn([
+			'fake_app' => new ExApp(['appid' => 'fake_app', 'version' => '0.9.0', 'name' => 'Fake App', 'enabled' => 1, 'daemon_config_name' => 'docker_daemon', 'status' => []]),
+			'local_app' => new ExApp(['appid' => 'local_app', 'version' => '2.0.0', 'name' => 'Local App', 'port' => 9999, 'enabled' => 0, 'daemon_config_name' => 'docker_daemon', 'status' => []]),
+		]);
+		$this->exAppService->method('formatExAppInfo')->willReturn(['id' => 'local_app']);
+		$this->config->method('getSystemValue')->willReturn([]);
+		$this->l10nFactory->method('findLanguage')->willReturn('en');
+
+		$apps = array_column($this->controller->listApps()->getData()['apps'], null, 'id');
+		$state = static fn (string $id): array => [$apps[$id]['installed'], $apps[$id]['active'], $apps[$id]['version']];
+		self::assertSame([true, true, '0.9.0'], $state('fake_app'));
+		self::assertSame([false, false, '1.0.0'], $state('other_app'));
+		self::assertSame([true, false, '2.0.0'], $state('local_app'));
+		self::assertSame(['id' => 'local_app'], $apps['local_app']['appstoreData'], 'not the ExApp itself, which has the secret');
+		self::assertCount(3, $apps);
 	}
 
 	/**

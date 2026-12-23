@@ -231,6 +231,29 @@ class AppAPIServiceTest extends TestCase {
 		$this->service->dispatchExAppInitInternal($exApp);
 	}
 
+	public function testTheExAppIsReadOncePerRequest(): void {
+		$this->exAppService->expects(self::exactly(2))->method('getExApp')->with('test_app')
+			->willReturnOnConsecutiveCalls($this->createExApp(), null);
+		$this->throttler->method('sleepDelayOrThrowOnMax')->willReturn(0);
+
+		$request = $this->createMockRequest('test_app', '1.0.0', self::TEST_SECRET, '/ocs/v1.php/apps/app_api/ex-app/state');
+		self::assertTrue($this->service->validateExAppRequestToNC($request));
+		self::assertTrue($this->service->validateExAppRequestToNC($request));
+
+		$nextRequest = $this->createMockRequest('test_app', '1.0.0', self::TEST_SECRET, '/ocs/v1.php/apps/app_api/ex-app/state');
+		self::assertFalse($this->service->validateExAppRequestToNC($nextRequest));
+	}
+
+	public function testANewVersionThatCannotBeStoredFailsBothChecksOfARequest(): void {
+		$this->exAppService->method('getExApp')->willReturnCallback(fn (): ExApp => $this->createExApp());
+		$this->exAppService->method('updateExApp')->willReturn(false);
+		$this->throttler->method('sleepDelayOrThrowOnMax')->willReturn(0);
+
+		$request = $this->createMockRequest('test_app', '2.0.0', self::TEST_SECRET, '/ocs/v1.php/apps/app_api/ex-app/state');
+		self::assertFalse($this->service->validateExAppRequestToNC($request));
+		self::assertFalse($this->service->validateExAppRequestToNC($request));
+	}
+
 	/**
 	 * Test that a disabled ExApp CAN access the /ex-app/state endpoint.
 	 * This was already working before; verify it's still working.

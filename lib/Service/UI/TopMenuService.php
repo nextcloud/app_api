@@ -83,11 +83,6 @@ class TopMenuService {
 	}
 
 	public function getExAppMenuEntry(string $appId, string $name): ?TopMenu {
-		foreach ($this->getExAppMenuEntries() as $menuEntry) {
-			if (($menuEntry->getAppid() === $appId) && ($menuEntry->getName() === $name)) {
-				return $menuEntry;
-			}
-		}
 		try {
 			return $this->mapper->findByAppIdName($appId, $name);
 		} catch (DoesNotExistException|MultipleObjectsReturnedException|Exception) {
@@ -106,7 +101,7 @@ class TopMenuService {
 			$records = $this->cache?->get($cacheKey);
 			if ($records === null) {
 				$records = $this->mapper->findAllEnabled();
-				$this->cache?->set($cacheKey, $records);
+				$this->cache?->set($cacheKey, $records, Application::CACHE_TTL);
 			}
 			return array_map(function ($record) {
 				return new TopMenu($record);

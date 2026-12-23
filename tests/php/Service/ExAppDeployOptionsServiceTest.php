@@ -11,7 +11,6 @@ namespace OCA\AppAPI\Tests\php\Service;
 
 use OCA\AppAPI\Db\ExAppDeployOptionsMapper;
 use OCA\AppAPI\Service\ExAppDeployOptionsService;
-use OCP\ICacheFactory;
 use PHPUnit\Framework\MockObject\MockObject;
 use PHPUnit\Framework\TestCase;
 use Psr\Log\LoggerInterface;
@@ -24,13 +23,10 @@ class ExAppDeployOptionsServiceTest extends TestCase {
 		parent::setUp();
 
 		$this->mapper = $this->createMock(ExAppDeployOptionsMapper::class);
-		$cacheFactory = $this->createMock(ICacheFactory::class);
-		$cacheFactory->method('isAvailable')->willReturn(false);
 
 		$this->service = new ExAppDeployOptionsService(
 			$this->createMock(LoggerInterface::class),
 			$this->mapper,
-			$cacheFactory,
 		);
 	}
 

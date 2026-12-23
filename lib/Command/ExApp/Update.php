@@ -67,12 +67,7 @@ class Update extends Command {
 			$output->writeln('<error>The "--all" flag is mutually exclusive with specifying app</error>');
 			return 1;
 		} elseif ($input->getOption('all')) {
-			$apps = $this->exAppFetcher->get();
-			$appsWithUpdates = array_filter($apps, function (array $app) {
-				$exApp = $this->exAppService->getExApp($app['id']);
-				$newestVersion = $app['releases'][0]['version'];
-				return $exApp !== null && isset($app['releases'][0]['version']) && version_compare($newestVersion, $exApp->getVersion(), '>');
-			});
+			$appsWithUpdates = $this->exAppFetcher->getExAppsWithUpdates();
 			if ($input->getOption('showonly')) {
 				foreach ($appsWithUpdates as $appWithUpdate) {
 					$output->writeln($appWithUpdate['id'] . ' new version available: ' . $appWithUpdate['releases'][0]['version']);

@@ -36,15 +36,9 @@ class ExAppNotifier implements INotifier {
 	}
 
 	public function prepare(INotification $notification, string $languageCode): INotification {
-		if (empty($this->service->getExAppsList())) {
+		// Only enabled ExApps can render notifications; the cached list is enough, as this runs for notifications of every app
+		if (!in_array($notification->getApp(), array_column($this->service->getExAppsList(), 'id'), true)) {
 			throw new UnknownNotificationException();
-		}
-		$exApp = $this->service->getExApp($notification->getApp());
-		if ($exApp === null) {
-			throw new UnknownNotificationException();
-		}
-		if (!$exApp->getEnabled()) { // Only enabled ExApps can render notifications
-			throw new UnknownNotificationException('ExApp is disabled');
 		}
 
 		$l = $this->l10nFactory->get($notification->getApp(), $languageCode);

@@ -50,6 +50,8 @@ and this project adheres to [Semantic Versioning](http://semver.org/).
 - ExApps use the changed settings of their deploy daemon, such as a new HaRP shared key, right away instead of cached old ones. #1205
 - An ExApp settings form that Nextcloud cannot show is rejected with `400` on registration and no longer fails the settings pages. #1257
 - A value of an ExApp setting is saved only through the form that has the field, and a value of an admin form only by an admin. #1257
+- After enabling or disabling an app or using maintenance mode, ExApps are no longer shown or used as they were up to a day earlier. #1281
+- The AI providers of a disabled ExApp are no longer offered. #1281
 
 ## [34.0.0]
 

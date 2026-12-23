@@ -27,6 +27,7 @@ use OCA\AppAPI\Service\UI\ScriptsService;
 use OCA\AppAPI\Service\UI\SettingsService;
 use OCA\AppAPI\Service\UI\StylesService;
 use OCA\AppAPI\Service\UI\TopMenuService;
+use OCP\AppFramework\Db\DoesNotExistException;
 use OCP\DB\Exception;
 use OCP\ICacheFactory;
 use OCP\IConfig;
@@ -113,7 +114,7 @@ class ExAppServiceAuditLogTest extends TestCase {
 	}
 
 	public function testUnregisterExAppLogsTheExApp(): void {
-		$this->exAppMapper->method('findAll')->willReturn([self::exApp()]);
+		$this->exAppMapper->method('findByAppId')->willReturn(self::exApp());
 		$this->exAppMapper->expects(self::once())->method('deleteExApp')->with('test_app')->willReturn(1);
 		$this->auditLogger->expects(self::once())->method('log')->with(
 			Operation::ExAppUnregistered,
@@ -125,7 +126,7 @@ class ExAppServiceAuditLogTest extends TestCase {
 	}
 
 	public function testUnregisterExAppDoesNotLogWhenNothingWasDeleted(): void {
-		$this->exAppMapper->method('findAll')->willReturn([self::exApp()]);
+		$this->exAppMapper->method('findByAppId')->willReturn(self::exApp());
 		$this->exAppMapper->method('deleteExApp')->willReturn(0);
 		$this->auditLogger->expects(self::never())->method('log');
 
@@ -133,7 +134,7 @@ class ExAppServiceAuditLogTest extends TestCase {
 	}
 
 	public function testUnregisterExAppDoesNotLogAnUnknownExApp(): void {
-		$this->exAppMapper->method('findAll')->willReturn([]);
+		$this->exAppMapper->method('findByAppId')->willThrowException(new DoesNotExistException(''));
 		$this->exAppMapper->expects(self::never())->method('deleteExApp');
 		$this->auditLogger->expects(self::never())->method('log');
 
