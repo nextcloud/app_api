@@ -14,6 +14,7 @@ OC.L10N.register(
     "Confirm" : "Konfirméieren",
     "Save" : "Späicheren",
     "Report a bug" : "E Feeler melden",
+    "Icon" : "Ikon",
     "Version" : "Versioun",
     "Actions" : "Aktiounen",
     "Type" : "Typ",
