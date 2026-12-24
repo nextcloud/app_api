@@ -75,19 +75,23 @@ class ExAppService {
 		$this->taskProcessingService->setExAppService($this);
 	}
 
-	public function getExApp(string $appId): ?ExApp {
+	public function getExApp(string $appId, bool $fromPrimary = false): ?ExApp {
 		if (!mb_check_encoding($appId, 'UTF-8')) { // PostgreSQL fails on it
 			return null;
 		}
 		try {
 			// not from the cached list, which can be outdated
-			$exApp = $this->exAppMapper->findByAppId($appId);
+			$exApp = $fromPrimary ? $this->exAppMapper->findByAppIdOnPrimary($appId) : $this->exAppMapper->findByAppId($appId);
 			if ($exApp->getAppid() === $appId) { // MySQL ignores trailing spaces
 				return $exApp;
 			}
 		} catch (DoesNotExistException) {
 		} catch (Exception|MultipleObjectsReturnedException $e) {
 			$this->logger->error(sprintf('Error while getting ExApp %s: %s', $appId, $e->getMessage()), ['exception' => $e]);
+			if ($fromPrimary) {
+				// a replica can still answer when the primary database is down
+				return $this->getExApp($appId);
+			}
 		}
 		$this->logger->debug(sprintf('ExApp "%s" not found.', $appId));
 		return null;

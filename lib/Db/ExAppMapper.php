@@ -13,6 +13,7 @@ use OCP\AppFramework\Db\DoesNotExistException;
 use OCP\AppFramework\Db\Entity;
 use OCP\AppFramework\Db\MultipleObjectsReturnedException;
 use OCP\AppFramework\Db\QBMapper;
+use OCP\AppFramework\Db\TTransactional;
 use OCP\DB\Exception;
 use OCP\DB\QueryBuilder\IQueryBuilder;
 use OCP\IDBConnection;
@@ -21,6 +22,8 @@ use OCP\IDBConnection;
  * @template-extends QBMapper<ExApp>
  */
 class ExAppMapper extends QBMapper {
+	use TTransactional;
+
 	public function __construct(IDBConnection $db) {
 		parent::__construct($db, 'ex_apps');
 	}
@@ -105,6 +108,17 @@ class ExAppMapper extends QBMapper {
 			throw new MultipleObjectsReturnedException('Multiple ExApps found with appId ' . $appId);
 		}
 		return $apps[0];
+	}
+
+	/**
+	 * Nextcloud always uses the primary database inside a transaction, a replica can miss the latest changes
+	 *
+	 * @throws DoesNotExistException if not found
+	 * @throws MultipleObjectsReturnedException if more than one result
+	 * @throws Exception
+	 */
+	public function findByAppIdOnPrimary(string $appId): ExApp {
+		return $this->atomic(fn (): ExApp => $this->findByAppId($appId), $this->db);
 	}
 
 	/**

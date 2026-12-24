@@ -86,6 +86,15 @@ class HarpControllerTest extends TestCase {
 		self::assertSame($status, $this->controller->getExAppMetadata('test_app')->getStatus());
 	}
 
+	public function testExAppMetadataIsReadFromThePrimaryDatabase(): void {
+		$exApp = new ExApp(['appid' => 'test_app']);
+		$exApp->setDeployConfig(['haproxy_password' => 'encrypted:harp_key_12345']);
+		$this->exAppService->expects(self::once())->method('getExApp')->with('test_app', true)->willReturn($exApp);
+		$this->request->method('getHeader')->willReturn('harp_key_12345');
+
+		self::assertSame(Http::STATUS_OK, $this->controller->getExAppMetadata('test_app')->getStatus());
+	}
+
 	public function testExAppMetadataDoesNotLogAnUnknownExApp(): void {
 		$this->exAppService->method('getExApp')->willReturn(null);
 		$this->auditLogger->expects(self::never())->method('log');
