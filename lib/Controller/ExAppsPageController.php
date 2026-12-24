@@ -16,6 +16,7 @@ use OC\App\AppStore\Version\VersionParser;
 use OC\App\DependencyAnalyzer;
 use OC\App\Platform;
 use OCA\AppAPI\AppInfo\Application;
+use OCA\AppAPI\Db\ExApp;
 use OCA\AppAPI\DeployActions\DockerActions;
 use OCA\AppAPI\DeployActions\KubernetesActions;
 use OCA\AppAPI\Fetcher\ExAppFetcher;
@@ -70,14 +71,16 @@ class ExAppsPageController extends Controller {
 	 * Using the same algorithm of ExApps listing as for regular apps.
 	 * Returns all apps for a category from the App Store
 	 *
+	 * @param array<string, ExApp> $exApps Registered ExApps by their id
+	 *
 	 * @throws Exception
 	 */
-	private function getAppsForCategory(string $requestedCategory = ''): array {
+	private function getAppsForCategory(array $exApps, string $requestedCategory = ''): array {
 		$versionParser = new VersionParser();
 		$formattedApps = [];
 		$apps = $this->exAppFetcher->get();
 		foreach ($apps as $app) {
-			$exApp = $this->exAppService->getExApp($app['id']);
+			$exApp = $exApps[$app['id']] ?? null;
 
 			// Skip all apps not in the requested category
 			if ($requestedCategory !== '') {
@@ -194,10 +197,10 @@ class ExAppsPageController extends Controller {
 	 */
 	#[NoCSRFRequired]
 	public function listApps(): JSONResponse {
-		$apps = $this->getAppsForCategory('');
+		$exApps = $this->exAppService->getExAppsById();
+		$apps = $this->getAppsForCategory($exApps);
 		$appsWithUpdate = $this->exAppFetcher->getExAppsWithUpdates();
 
-		$exApps = $this->exAppService->getExAppsList('all');
 		$dependencyAnalyzer = new DependencyAnalyzer(new Platform($this->config), $this->l10n);
 
 		$ignoreMaxApps = $this->config->getSystemValue('app_install_overwrite', []);
@@ -261,7 +264,7 @@ class ExAppsPageController extends Controller {
 	 * it's support extended.
 	 *
 	 * @param array $apps Formatted list of apps available in App Store
-	 * @param array $exApps List of registered ExApps (could be not listed in App Store)
+	 * @param array<string, ExApp> $exApps Registered ExApps by their id (could be not listed in App Store)
 	 *
 	 * @return array
 	 */
@@ -271,13 +274,12 @@ class ExAppsPageController extends Controller {
 		}, $apps);
 		$formattedLocalApps = [];
 		$auth = [];
-		foreach ($exApps as $app) {
-			if (!in_array($app['id'], $registeredAppsIds)) {
-				$exApp = $this->exAppService->getExApp($app['id']);
+		foreach ($exApps as $exApp) {
+			if (!in_array($exApp->getAppid(), $registeredAppsIds)) {
 				$daemon = $this->daemonConfigService->getDaemonConfigByName($exApp->getDaemonConfigName());
 
 				$formattedLocalApps[] = [
-					'id' => $app['id'],
+					'id' => $exApp->getAppid(),
 					'app_api' => true,
 					'appstore' => false,
 					'installed' => true,
@@ -314,7 +316,7 @@ class ExAppsPageController extends Controller {
 					'needsDownload' => false,
 					'groups' => [],
 					'fromAppStore' => false,
-					'appstoreData' => $app,
+					'appstoreData' => $this->exAppService->formatExAppInfo($exApp),
 					'daemon' => $daemon,
 					'exAppUrl' => $this->service->getExAppUrl($exApp, $exApp->getPort(), $auth),
 					'releases' => [],

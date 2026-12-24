@@ -98,7 +98,8 @@ class ExAppOccCommand extends Entity implements JsonSerializable {
 			'id' => $this->getId(),
 			'appid' => $this->getAppid(),
 			'name' => $this->getName(),
-			'description' => $this->getDescription(),
+			// Oracle stores an empty string as NULL
+			'description' => $this->getDescription() ?? '',
 			'hidden' => $this->getHidden(),
 			'arguments' => $this->getArguments(),
 			'options' => $this->getOptions(),

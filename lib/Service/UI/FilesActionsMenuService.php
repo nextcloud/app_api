@@ -109,7 +109,7 @@ class FilesActionsMenuService {
 			$records = $this->cache?->get($cacheKey);
 			if ($records === null) {
 				$records = $this->mapper->findAllEnabled();
-				$this->cache?->set($cacheKey, $records);
+				$this->cache?->set($cacheKey, $records, Application::CACHE_TTL);
 			}
 			return array_map(function ($record) {
 				return new FilesActionsMenu($record);
@@ -120,11 +120,6 @@ class FilesActionsMenuService {
 	}
 
 	public function getExAppFileAction(string $appId, string $fileActionName): ?FilesActionsMenu {
-		foreach ($this->getRegisteredFileActions() as $fileAction) {
-			if (($fileAction->getAppid() === $appId) && ($fileAction->getName() === $fileActionName)) {
-				return $fileAction;
-			}
-		}
 		try {
 			return $this->mapper->findByAppIdName($appId, $fileActionName);
 		} catch (DoesNotExistException|MultipleObjectsReturnedException|Exception) {

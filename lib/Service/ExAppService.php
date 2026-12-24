@@ -76,10 +76,18 @@ class ExAppService {
 	}
 
 	public function getExApp(string $appId): ?ExApp {
-		foreach ($this->getExApps() as $exApp) {
-			if ($exApp->getAppid() === $appId) {
+		if (!mb_check_encoding($appId, 'UTF-8')) { // PostgreSQL fails on it
+			return null;
+		}
+		try {
+			// not from the cached list, which can be outdated
+			$exApp = $this->exAppMapper->findByAppId($appId);
+			if ($exApp->getAppid() === $appId) { // MySQL ignores trailing spaces
 				return $exApp;
 			}
+		} catch (DoesNotExistException) {
+		} catch (Exception|MultipleObjectsReturnedException $e) {
+			$this->logger->error(sprintf('Error while getting ExApp %s: %s', $appId, $e->getMessage()), ['exception' => $e]);
 		}
 		$this->logger->debug(sprintf('ExApp "%s" not found.', $appId));
 		return null;
@@ -233,6 +241,9 @@ class ExAppService {
 		}
 	}
 
+	/**
+	 * Get info of the enabled or of all ExApps, which can be up to a minute old
+	 */
 	public function getExAppsList(string $list = 'enabled'): array {
 		$exApps = $this->getExApps();
 		if ($list === 'enabled') {
@@ -313,7 +324,7 @@ class ExAppService {
 		$this->filesActionsMenuService->resetCacheEnabled();
 		$this->settingsService->resetCacheEnabled();
 		$this->occService->resetCacheEnabled();
-		$this->deployOptionsService->resetCache();
+		$this->taskProcessingService->resetCacheEnabled();
 	}
 
 	public function getAppInfo(string $appId, ?string $infoXml, ?string $jsonInfo, ?array $deployOptions = null): array {
@@ -442,6 +453,9 @@ class ExAppService {
 	public function waitInitStepFinish(string $appId): string {
 		do {
 			$exApp = $this->getExApp($appId);
+			if ($exApp === null) {
+				return sprintf('ExApp %s not found.', $appId);
+			}
 			$status = $exApp->getStatus();
 			if (isset($status['error']) && $status['error'] !== '') {
 				return sprintf('ExApp %s initialization step failed. Error: %s', $appId, $status['error']);
@@ -459,7 +473,7 @@ class ExAppService {
 	}
 
 	/**
-	 * Get list of registered ExApps
+	 * Get list of registered ExApps, which can be up to a minute old. Use `getExApp()` for a single ExApp.
 	 *
 	 * @return ExApp[]
 	 */
@@ -473,9 +487,24 @@ class ExAppService {
 				}, $records);
 			}
 			$records = $this->exAppMapper->findAll();
-			$this->cache?->set($cacheKey, $records);
+			$this->cache?->set($cacheKey, $records, Application::CACHE_TTL);
 			return $records;
 		} catch (Exception) {
+			return [];
+		}
+	}
+
+	/**
+	 * Get all ExApps by their id, read from the database with one query
+	 *
+	 * @return array<string, ExApp>
+	 */
+	public function getExAppsById(): array {
+		try {
+			$exApps = $this->exAppMapper->findAll();
+			return array_combine(array_map(static fn (ExApp $exApp): string => $exApp->getAppid(), $exApps), $exApps);
+		} catch (Exception $e) {
+			$this->logger->error(sprintf('Error while getting ExApps: %s', $e->getMessage()), ['exception' => $e]);
 			return [];
 		}
 	}

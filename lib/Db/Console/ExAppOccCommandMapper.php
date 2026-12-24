@@ -9,6 +9,8 @@ declare(strict_types=1);
 
 namespace OCA\AppAPI\Db\Console;
 
+use OCP\AppFramework\Db\DoesNotExistException;
+use OCP\AppFramework\Db\MultipleObjectsReturnedException;
 use OCP\AppFramework\Db\QBMapper;
 use OCP\DB\Exception;
 use OCP\DB\QueryBuilder\IQueryBuilder;
@@ -35,6 +37,22 @@ class ExAppOccCommandMapper extends QBMapper {
 			)
 			->executeQuery();
 		return $result->fetchAll();
+	}
+
+	/**
+	 * @throws Exception
+	 * @throws MultipleObjectsReturnedException if more than one result
+	 * @throws DoesNotExistException if not found
+	 */
+	public function findByAppIdName(string $appId, string $name): ExAppOccCommand {
+		$qb = $this->db->getQueryBuilder();
+		$qb->select('*')
+			->from($this->tableName)
+			->where(
+				$qb->expr()->eq('appid', $qb->createNamedParameter($appId, IQueryBuilder::PARAM_STR)),
+				$qb->expr()->eq('name', $qb->createNamedParameter($name, IQueryBuilder::PARAM_STR))
+			);
+		return $this->findEntity($qb);
 	}
 
 	public function removeByAppIdOccName(string $appId, string $name): bool {

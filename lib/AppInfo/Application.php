@@ -48,6 +48,8 @@ class Application extends App implements IBootstrap {
 	public const TEST_DEPLOY_APPID = 'test-deploy';
 	public const TEST_DEPLOY_INFO_XML = 'https://raw.githubusercontent.com/nextcloud/test-deploy/main/appinfo/info.xml';
 	public const MINIMUM_HARP_VERSION = '0.4.8';
+	/** Seconds, for lists that Nextcloud loads often. The memcache prefix depends on the enabled apps, and entries under another prefix cannot be removed. */
+	public const CACHE_TTL = 60;
 
 	public function __construct(array $urlParams = []) {
 		parent::__construct(self::APP_ID, $urlParams);

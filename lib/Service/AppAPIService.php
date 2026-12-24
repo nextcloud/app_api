@@ -37,6 +37,8 @@ class AppAPIService {
 
 	private IClient $client;
 	private bool $authenticationFailureLogged = false;
+	private ?IRequest $checkedRequest = null;
+	private ?ExApp $checkedExApp = null;
 
 	public function __construct(
 		private readonly LoggerInterface $logger,
@@ -288,7 +290,9 @@ class AppAPIService {
 		if (!$exAppId) {
 			return false;
 		}
-		$exApp = $this->exAppService->getExApp($exAppId);
+		// The login and the AppAPIAuth middleware both validate a request, the second check reuses the ExApp
+		$exApp = $this->checkedRequest === $request ? $this->checkedExApp : $this->exAppService->getExApp($exAppId);
+		$this->checkedRequest = null;
 		if ($exApp === null) {
 			$this->logger->error(sprintf('ExApp with appId %s not found.', $request->getHeader('EX-APP-ID')));
 			$userId = explode(':', base64_decode($request->getHeader('AUTHORIZATION-APP-API')), 2)[0];
@@ -324,6 +328,9 @@ class AppAPIService {
 			if (!$this->handleExAppVersionChange($request, $exApp)) {
 				return false;
 			}
+			// only after the version check: if it fails, the ExApp can hold a version that is not stored
+			$this->checkedRequest = $request;
+			$this->checkedExApp = $exApp;
 			return $this->finalizeRequestToNC($exApp, $userId, $request, $delay);
 		} else {
 			$this->logger->error(sprintf('Invalid signature for ExApp: %s and user: %s.', $exApp->getAppid(), $userId !== '' ? $userId : 'null'));

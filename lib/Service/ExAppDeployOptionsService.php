@@ -9,26 +9,16 @@ declare(strict_types=1);
 
 namespace OCA\AppAPI\Service;
 
-use OCA\AppAPI\AppInfo\Application;
 use OCA\AppAPI\Db\ExAppDeployOption;
 use OCA\AppAPI\Db\ExAppDeployOptionsMapper;
 use OCP\DB\Exception;
-use OCP\ICache;
-use OCP\ICacheFactory;
 use Psr\Log\LoggerInterface;
 
 class ExAppDeployOptionsService {
-
-	private ?ICache $cache = null;
-
 	public function __construct(
 		private readonly LoggerInterface $logger,
 		private readonly ExAppDeployOptionsMapper $mapper,
-		ICacheFactory $cacheFactory,
 	) {
-		if ($cacheFactory->isAvailable()) {
-			$this->cache = $cacheFactory->createDistributed(Application::APP_ID . '/ex_deploy_options');
-		}
 	}
 
 	public function addExAppDeployOptions(string $appId, array $deployOptions): array {
@@ -57,7 +47,6 @@ class ExAppDeployOptionsService {
 				$newExAppDeployOption->setId($deployOptionEntry->getId());
 			}
 			$exAppDeployOption = $this->mapper->insertOrUpdate($newExAppDeployOption);
-			$this->resetCache();
 		} catch (Exception $e) {
 			$this->logger->error(
 				sprintf('Failed to register ExApp Deploy option for %s. Error: %s', $appId, $e->getMessage()), ['exception' => $e]
@@ -83,12 +72,7 @@ class ExAppDeployOptionsService {
 	 */
 	public function getDeployOptions(?string $appId = null): array {
 		try {
-			$cacheKey = '/ex_deploy_options';
-			$records = $this->cache?->get($cacheKey);
-			if ($records === null) {
-				$records = $this->mapper->findAll();
-				$this->cache?->set($cacheKey, $records);
-			}
+			$records = $this->mapper->findAll();
 			if ($appId !== null) {
 				$records = array_values(array_filter($records, function ($record) use ($appId) {
 					return $record['appid'] === $appId;
@@ -116,11 +100,6 @@ class ExAppDeployOptionsService {
 		} catch (Exception) {
 			$result = -1;
 		}
-		$this->resetCache();
 		return $result;
-	}
-
-	public function resetCache(): void {
-		$this->cache?->remove('/ex_deploy_options');
 	}
 }

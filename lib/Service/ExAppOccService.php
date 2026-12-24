@@ -13,6 +13,8 @@ use OCA\AppAPI\AppInfo\Application;
 use OCA\AppAPI\Db\Console\ExAppOccCommand;
 use OCA\AppAPI\Db\Console\ExAppOccCommandMapper;
 use OCA\AppAPI\PublicFunctions;
+use OCP\AppFramework\Db\DoesNotExistException;
+use OCP\AppFramework\Db\MultipleObjectsReturnedException;
 use OCP\AppFramework\Http;
 use OCP\DB\Exception;
 use OCP\ICache;
@@ -84,12 +86,11 @@ class ExAppOccService {
 	}
 
 	public function getOccCommand(string $appId, string $name): ?ExAppOccCommand {
-		foreach ($this->getOccCommands() as $occCommand) {
-			if (($occCommand->getAppid() === $appId) && ($occCommand->getName() === $name)) {
-				return $occCommand;
-			}
+		try {
+			return $this->mapper->findByAppIdName($appId, $name);
+		} catch (DoesNotExistException|MultipleObjectsReturnedException|Exception) {
+			return null;
 		}
-		return null;
 	}
 
 	/**
@@ -103,7 +104,7 @@ class ExAppOccService {
 			$records = $this->cache?->get($cacheKey);
 			if (!is_array($records)) {
 				$records = $this->mapper->findAllEnabled();
-				$this->cache?->set($cacheKey, $records);
+				$this->cache?->set($cacheKey, $records, Application::CACHE_TTL);
 			}
 			return array_map(function ($record) {
 				return new ExAppOccCommand($record);

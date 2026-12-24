@@ -20,10 +20,6 @@ use PHPUnit\Framework\TestCase;
 
 /**
  * Integration test for OccCommandController. Replaces nc_py_api/tests/actual_tests/occ_commands_test.py.
- *
- * NOTE: ExAppOccService::getOccCommand() reads through getOccCommands() which uses findAllEnabled(), an inner-join on
- * ex_apps WHERE enabled=1. The test inserts a fake enabled ex_apps row in setUp so the GET round-trip works without
- * depending on any external fixture.
  */
 #[Group('DB')]
 class OccCommandControllerTest extends TestCase {

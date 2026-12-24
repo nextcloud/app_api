@@ -66,7 +66,7 @@ class TaskProcessingService {
 			$records = $this->cache?->get($cacheKey);
 			if ($records === null) {
 				$records = $this->mapper->findAllEnabled();
-				$this->cache?->set($cacheKey, $records);
+				$this->cache?->set($cacheKey, $records, Application::CACHE_TTL);
 			}
 
 			return $this->registeredProviders = array_map(static function ($record) {
@@ -78,11 +78,6 @@ class TaskProcessingService {
 	}
 
 	public function getExAppTaskProcessingProvider(string $appId, string $name): ?TaskProcessingProvider {
-		foreach ($this->getRegisteredTaskProcessingProviders() as $provider) {
-			if (($provider->getAppId() === $appId) && ($provider->getName() === $name)) {
-				return $provider;
-			}
-		}
 		try {
 			return $this->mapper->findByAppIdName($appId, $name);
 		} catch (DoesNotExistException|MultipleObjectsReturnedException|Exception) {
