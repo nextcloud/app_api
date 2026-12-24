@@ -14,6 +14,7 @@ OC.L10N.register(
     "Admin documentation" : "Dogfennaeth weinyddol",
     "Developer documentation" : "Dogfennaeth datblygwr",
     "Featured" : "Nodwedd",
+    "Icon" : "Eicon",
     "Version" : "Fersiwn",
     "Actions" : "Gweithredoedd",
     "Type" : "Math",
