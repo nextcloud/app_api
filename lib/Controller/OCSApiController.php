@@ -132,7 +132,7 @@ class OCSApiController extends OCSController {
 	#[NoCSRFRequired]
 	#[MaintenanceModeAvailable]
 	public function setAppInitProgressDeprecated(string $appId, int $progress, string $error = ''): DataResponse {
-		$exApp = $this->exAppService->getExApp($appId);
+		$exApp = $this->exAppService->getExApp($appId, fromPrimary: true);
 		if (!$exApp) {
 			return new DataResponse([], Http::STATUS_NOT_FOUND);
 		}
@@ -156,7 +156,7 @@ class OCSApiController extends OCSController {
 	#[NoCSRFRequired]
 	#[MaintenanceModeAvailable]
 	public function setAppInitProgress(int $progress, string $error = ''): DataResponse {
-		$exApp = $this->exAppService->getExApp($this->request->getHeader('ex-app-id'));
+		$exApp = $this->exAppService->getExApp($this->request->getHeader('ex-app-id'), fromPrimary: true);
 		if (!$exApp) {
 			return new DataResponse([], Http::STATUS_NOT_FOUND);
 		}

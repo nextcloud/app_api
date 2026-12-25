@@ -9,7 +9,10 @@ declare(strict_types=1);
 
 namespace OCA\AppAPI\Tests\php\Db;
 
+use OCA\AppAPI\Db\ExApp;
 use OCA\AppAPI\Db\ExAppMapper;
+use OCP\IDBConnection;
+use OCP\Server;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
 
@@ -41,5 +44,17 @@ class ExAppMapperTest extends TestCase {
 			'non-string input (int)'   => [42, []],
 			'non-string input (bool)'  => [false, []],
 		];
+	}
+
+	public function testFindByAppIdOnPrimaryReadsInATransaction(): void {
+		$db = Server::get(IDBConnection::class);
+		$mapper = $this->getMockBuilder(ExAppMapper::class)->setConstructorArgs([$db])->onlyMethods(['findByAppId'])->getMock();
+		$mapper->method('findByAppId')->with('test_app')->willReturnCallback(static function () use ($db): ExApp {
+			self::assertTrue($db->inTransaction());
+			return new ExApp(['appid' => 'test_app']);
+		});
+
+		self::assertSame('test_app', $mapper->findByAppIdOnPrimary('test_app')->getAppid());
+		self::assertFalse($db->inTransaction());
 	}
 }

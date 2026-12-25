@@ -232,8 +232,10 @@ class AppAPIServiceTest extends TestCase {
 	}
 
 	public function testTheExAppIsReadOncePerRequest(): void {
+		$exAppWithNewSecret = $this->createExApp();
+		$exAppWithNewSecret->setSecret('new_secret');
 		$this->exAppService->expects(self::exactly(2))->method('getExApp')->with('test_app')
-			->willReturnOnConsecutiveCalls($this->createExApp(), null);
+			->willReturnOnConsecutiveCalls($this->createExApp(), $exAppWithNewSecret);
 		$this->throttler->method('sleepDelayOrThrowOnMax')->willReturn(0);
 
 		$request = $this->createMockRequest('test_app', '1.0.0', self::TEST_SECRET, '/ocs/v1.php/apps/app_api/ex-app/state');
@@ -242,6 +244,27 @@ class AppAPIServiceTest extends TestCase {
 
 		$nextRequest = $this->createMockRequest('test_app', '1.0.0', self::TEST_SECRET, '/ocs/v1.php/apps/app_api/ex-app/state');
 		self::assertFalse($this->service->validateExAppRequestToNC($nextRequest));
+	}
+
+	#[DataProvider('outdatedReplicaProvider')]
+	public function testAnExAppThatWasJustRegisteredOrEnabledIsReadFromThePrimaryDatabase(bool $registered): void {
+		$onReplica = $registered ? $this->createExApp(enabled: false) : null;
+		$onPrimary = $this->createExApp();
+		$this->exAppService->expects(self::exactly(2))->method('getExApp')
+			->willReturnCallback(static fn (string $appId, bool $fromPrimary = false): ?ExApp => $fromPrimary ? $onPrimary : $onReplica);
+		$this->throttler->method('sleepDelayOrThrowOnMax')->willReturn(0);
+		$this->throttler->expects(self::never())->method('registerAttempt');
+
+		$request = $this->createMockRequest('test_app', '1.0.0', self::TEST_SECRET, '/ocs/v1.php/apps/app_api/api/v1/log');
+		self::assertTrue($this->service->validateExAppRequestToNC($request));
+		self::assertTrue($this->service->validateExAppRequestToNC($request));
+	}
+
+	public static function outdatedReplicaProvider(): array {
+		return [
+			'not registered on the replica' => [false],
+			'disabled on the replica' => [true],
+		];
 	}
 
 	public function testANewVersionThatCannotBeStoredFailsBothChecksOfARequest(): void {

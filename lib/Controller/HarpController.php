@@ -81,7 +81,8 @@ class HarpController extends Controller {
 	#[NoCSRFRequired]
 	#[MaintenanceModeAvailable]
 	public function getExAppMetadata(string $appId): DataResponse {
-		$exApp = $this->exAppService->getExApp($appId);
+		// HaRP keeps the answer, and a database replica can miss routes saved just before
+		$exApp = $this->exAppService->getExApp($appId, fromPrimary: true);
 		if ($exApp === null) {
 			$this->logger->error('ExApp not found', ['appId' => $appId]);
 			// return the same response as invalid harp key to prevent ex-app guessing

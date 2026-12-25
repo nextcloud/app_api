@@ -27,6 +27,7 @@ use OCA\AppAPI\Service\UI\FilesActionsMenuService;
 use OCA\AppAPI\Service\UI\SettingsService;
 use OCA\AppAPI\Service\UI\TopMenuService;
 use OCP\AppFramework\Db\DoesNotExistException;
+use OCP\DB\Exception;
 use OCP\ICache;
 use OCP\ICacheFactory;
 use OCP\IConfig;
@@ -92,6 +93,22 @@ class ExAppCachesTest extends TestCase {
 		$mapper->method('findByAppId')->willThrowException(new DoesNotExistException(''));
 
 		self::assertNull($this->newService(ExAppService::class, $mapper)->getExApp('test_app'));
+	}
+
+	public function testGetExAppFromPrimaryDoesNotReadAReplica(): void {
+		$mapper = $this->createMock(ExAppMapper::class);
+		$mapper->expects(self::never())->method('findByAppId');
+		$mapper->method('findByAppIdOnPrimary')->with('test_app')->willReturn($exApp = self::exApp('2.0.0'));
+
+		self::assertSame($exApp, $this->newService(ExAppService::class, $mapper)->getExApp('test_app', fromPrimary: true));
+	}
+
+	public function testGetExAppFromPrimaryReadsAReplicaWhenThePrimaryIsDown(): void {
+		$mapper = $this->createMock(ExAppMapper::class);
+		$mapper->method('findByAppIdOnPrimary')->willThrowException(new Exception('Connection refused'));
+		$mapper->method('findByAppId')->with('test_app')->willReturn($exApp = self::exApp('1.0.0'));
+
+		self::assertSame($exApp, $this->newService(ExAppService::class, $mapper)->getExApp('test_app', fromPrimary: true));
 	}
 
 	public function testGetExAppsByIdReadsTheDatabaseInsteadOfAnOutdatedList(): void {

@@ -290,8 +290,16 @@ class AppAPIService {
 		if (!$exAppId) {
 			return false;
 		}
-		// The login and the AppAPIAuth middleware both validate a request, the second check reuses the ExApp
-		$exApp = $this->checkedRequest === $request ? $this->checkedExApp : $this->exAppService->getExApp($exAppId);
+		if ($this->checkedRequest === $request) {
+			// The login and the AppAPIAuth middleware both validate a request, the second check reuses the ExApp
+			$exApp = $this->checkedExApp;
+		} else {
+			$exApp = $this->exAppService->getExApp($exAppId);
+			if (!$exApp?->getEnabled()) {
+				// a database replica can miss a change saved just before the ExApp was called
+				$exApp = $this->exAppService->getExApp($exAppId, fromPrimary: true);
+			}
+		}
 		$this->checkedRequest = null;
 		if ($exApp === null) {
 			$this->logger->error(sprintf('ExApp with appId %s not found.', $request->getHeader('EX-APP-ID')));
