@@ -4,6 +4,7 @@ OC.L10N.register(
     "Cancel" : "Cancel",
     "Delete" : "Skrap",
     "Unlimited" : "Onbeperkte",
+    "Name" : "Naam",
     "Host" : "Gasheer",
     "From" : "Van",
     "To" : "Aan",

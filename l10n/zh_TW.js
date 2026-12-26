@@ -187,7 +187,7 @@ OC.L10N.register(
     "Hide deploy options" : "隱藏部署選項",
     "Enable HaRP" : "啟用 HaRP",
     "FRP server address" : "FRP 伺服器位址",
-    "The address (host:port) of the FRP server that should be reachable by the ExApp in the network defined in the 'Docker network' section." : "在「Docker network」區塊中定義的網路裡，ExApp 應該可以連線到的 FRP 伺服器位址（主機:連接埠）。",
+    "The address (host:port) of the FRP server that should be reachable by the ExApp in the network defined in the 'Docker network' section." : "在「Docker network」區塊中定義的網路裡，ExApp 應該可以連線到的 FRP 伺服器位址（主機：連接埠）。",
     "Docker socket proxy port" : "Docker socket 代理伺服器連接埠",
     "The port in HaRP which the Docker socket proxy connects to. This should be exposed but for the in-built one, it is not required to be exposed or changed." : "Docker socket 代理伺服器連線到的 HaRP 連接埠。這應該是公開的，但對於內建的版本，則不需要公開或變更。",
     "Disable FRP" : "停用 FRP",
