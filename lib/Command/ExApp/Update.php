@@ -9,6 +9,7 @@ declare(strict_types=1);
 
 namespace OCA\AppAPI\Command\ExApp;
 
+use OCA\AppAPI\Db\ExApp;
 use OCA\AppAPI\DeployActions\DockerActions;
 use OCA\AppAPI\DeployActions\KubernetesActions;
 use OCA\AppAPI\DeployActions\ManualActions;
@@ -160,13 +161,45 @@ class Update extends Command {
 			return 0;
 		}
 
-		$status = $exApp->getStatus();
+		$oldVersion = $exApp->getVersion();
+		$oldName = $exApp->getName();
+		$oldStatus = $exApp->getStatus() ?? [];
+		$oldRoutes = $exApp->getRoutes() ?? [];
+		$wasEnabled = $exApp->getEnabled();
+
+		$appInfo['port'] = $exApp->getPort();
+		$appInfo['secret'] = $exApp->getSecret();
+		$auth = [];
+		$harpK8sUrl = null;
+		$k8sRoles = [];
+		$isDocker = $daemonConfig->getAcceptsDeployId() === $this->dockerActions->getAcceptsDeployId();
+		$deployParams = [];
+		$imageId = '';
+		if ($isDocker) {
+			$deployParams = $this->dockerActions->buildDeployParams($daemonConfig, $appInfo);
+			$dockerUrl = $this->dockerActions->buildDockerUrl($daemonConfig);
+			$this->dockerActions->initGuzzleClient($daemonConfig);
+			// Pull the new image before touching the running ExApp, so a failed pull can simply be retried
+			$pullError = $this->dockerActions->pullImage(
+				$dockerUrl, $deployParams['image_params'], $exApp, 0, 94, $daemonConfig, $imageId
+			);
+			if ($pullError !== '') {
+				$this->logger->error(sprintf('ExApp %s deployment update failed. Error: %s', $appId, $pullError));
+				if ($outputConsole) {
+					$output->writeln(sprintf('ExApp %s deployment update failed. Error: %s', $appId, $pullError));
+				}
+				$exApp->setStatus($oldStatus);
+				$this->exAppService->setStatusError($exApp, $pullError);
+				return 1;
+			}
+		}
+
+		$status = $oldStatus;
 		$status['type'] = 'update';
 		$status['error'] = '';
 		$exApp->setStatus($status);
 		$this->exAppService->updateExApp($exApp, ['status']);
 
-		$wasEnabled = $exApp->getEnabled();
 		if ($wasEnabled) {
 			if ($this->service->disableExApp($exApp)) {
 				$this->logger->info(sprintf('ExApp %s successfully disabled.', $appId));
@@ -186,39 +219,14 @@ class Update extends Command {
 			$this->exAppService->registerExAppRoutes($exApp, $appInfo['external-app']['routes']);
 		}
 
-		if (!empty($appInfo['external-app']['translations_folder'])) {
-			$result = $this->exAppArchiveFetcher->installTranslations($appId, $appInfo['external-app']['translations_folder']);
-			if ($result) {
-				$this->logger->error(sprintf('Failed to install translations for %s. Reason: %s', $appId, $result));
-				if ($outputConsole) {
-					$output->writeln(sprintf('Failed to install translations for %s. Reason: %s', $appId, $result));
-				}
-			}
-		}
-
-		if (!$this->exAppService->updateExAppInfo($exApp, $appInfo)) {
-			$this->logger->error(sprintf('Failed to update ExApp %s info', $appId));
-			if ($outputConsole) {
-				$output->writeln(sprintf('Failed to update ExApp %s info', $appId));
-			}
-			$this->exAppService->setStatusError($exApp, 'Failed to update info');
-			return 1;
-		}
-
-		$appInfo['port'] = $exApp->getPort();
-		$appInfo['secret'] = $exApp->getSecret();
-		$auth = [];
-		$harpK8sUrl = null;
-		$k8sRoles = [];
-		if ($daemonConfig->getAcceptsDeployId() === $this->dockerActions->getAcceptsDeployId()) {
-			$deployParams = $this->dockerActions->buildDeployParams($daemonConfig, $appInfo);
-			$deployResult = $this->dockerActions->deployExApp($exApp, $daemonConfig, $deployParams);
+		if ($isDocker) {
+			$deployResult = $this->dockerActions->deployExApp($exApp, $daemonConfig, $deployParams, $imageId);
 			if ($deployResult) {
 				$this->logger->error(sprintf('ExApp %s deployment update failed. Error: %s', $appId, $deployResult));
 				if ($outputConsole) {
 					$output->writeln(sprintf('ExApp %s deployment update failed. Error: %s', $appId, $deployResult));
 				}
-				$this->exAppService->setStatusError($exApp, $deployResult);
+				$this->rollbackUpdate($exApp, $oldVersion, $oldName, $oldRoutes, $oldStatus, (bool)$wasEnabled, $deployResult, $output, $outputConsole);
 				return 1;
 			}
 
@@ -227,7 +235,7 @@ class Update extends Command {
 				if ($outputConsole) {
 					$output->writeln(sprintf('ExApp %s update failed. Error: %s', $appId, 'Container healthcheck failed.'));
 				}
-				$this->exAppService->setStatusError($exApp, 'Container healthcheck failed');
+				$this->rollbackUpdate($exApp, $oldVersion, $oldName, $oldRoutes, $oldStatus, (bool)$wasEnabled, 'Container healthcheck failed', $output, $outputConsole);
 				return 1;
 			}
 
@@ -250,8 +258,8 @@ class Update extends Command {
 				if ($outputConsole) {
 					$output->writeln(sprintf('ExApp %s K8s deployment update failed. Error: %s', $appId, $deployResult));
 				}
-				$this->exAppService->setStatusError($exApp, 'K8s deployment update failed');
 				$this->kubernetesActions->cleanupResources($harpK8sUrl, $appId, $k8sRoles);
+				$this->rollbackUpdate($exApp, $oldVersion, $oldName, $oldRoutes, $oldStatus, (bool)$wasEnabled, 'K8s deployment update failed', $output, $outputConsole);
 				return 1;
 			}
 
@@ -270,8 +278,8 @@ class Update extends Command {
 				if ($outputConsole) {
 					$output->writeln(sprintf('ExApp %s K8s expose failed. Error: %s', $appId, $exposeResult['error']));
 				}
-				$this->exAppService->setStatusError($exApp, $exposeResult['error']);
 				$this->kubernetesActions->cleanupResources($harpK8sUrl, $appId, $k8sRoles);
+				$this->rollbackUpdate($exApp, $oldVersion, $oldName, $oldRoutes, $oldStatus, (bool)$wasEnabled, $exposeResult['error'], $output, $outputConsole);
 				return 1;
 			}
 
@@ -300,10 +308,29 @@ class Update extends Command {
 			if ($outputConsole) {
 				$output->writeln(sprintf('ExApp %s heartbeat check failed. Make sure that Nextcloud instance and ExApp can reach it other.', $appId));
 			}
-			$this->exAppService->setStatusError($exApp, 'Heartbeat check failed');
 			if ($harpK8sUrl !== null) {
 				$this->kubernetesActions->cleanupResources($harpK8sUrl, $appId, $k8sRoles);
 			}
+			$this->rollbackUpdate($exApp, $oldVersion, $oldName, $oldRoutes, $oldStatus, (bool)$wasEnabled, 'Heartbeat check failed', $output, $outputConsole);
+			return 1;
+		}
+
+		if (!empty($appInfo['external-app']['translations_folder'])) {
+			$result = $this->exAppArchiveFetcher->installTranslations($appId, $appInfo['external-app']['translations_folder']);
+			if ($result) {
+				$this->logger->error(sprintf('Failed to install translations for %s. Reason: %s', $appId, $result));
+				if ($outputConsole) {
+					$output->writeln(sprintf('Failed to install translations for %s. Reason: %s', $appId, $result));
+				}
+			}
+		}
+
+		if (!$this->exAppService->updateExAppInfo($exApp, $appInfo)) {
+			$this->logger->error(sprintf('Failed to update ExApp %s info', $appId));
+			if ($outputConsole) {
+				$output->writeln(sprintf('Failed to update ExApp %s info', $appId));
+			}
+			$this->exAppService->setStatusError($exApp, 'Failed to update info');
 			return 1;
 		}
 
@@ -338,6 +365,65 @@ class Update extends Command {
 		}
 
 		return 0;
+	}
+
+	/**
+	 * Best-effort restore of the previous ExApp state after a failed update deployment.
+	 */
+	private function rollbackUpdate(
+		ExApp $exApp,
+		string $oldVersion,
+		string $oldName,
+		array $oldRoutes,
+		array $oldStatus,
+		bool $wasEnabled,
+		string $error,
+		OutputInterface $output,
+		bool $outputConsole,
+	): void {
+		$appId = $exApp->getAppid();
+		$this->logger->warning(sprintf('Rolling back update of ExApp %s to version %s after failure: %s', $appId, $oldVersion, $error));
+		if ($outputConsole) {
+			$output->writeln(sprintf('Rolling back ExApp %s to version %s after failed update.', $appId, $oldVersion));
+		}
+
+		$this->exAppService->removeExAppRoutes($exApp);
+		if (!empty($oldRoutes)) {
+			$this->exAppService->registerExAppRoutes($exApp, $oldRoutes);
+		}
+
+		if ($exApp->getVersion() !== $oldVersion || $exApp->getName() !== $oldName) {
+			$exApp->setVersion($oldVersion);
+			$exApp->setName($oldName);
+			if (!$this->exAppService->updateExApp($exApp, ['version', 'name'])) {
+				$this->logger->error(sprintf('Failed to restore metadata for ExApp %s during rollback.', $appId));
+				if ($outputConsole) {
+					$output->writeln(sprintf('Failed to restore metadata for ExApp %s during rollback.', $appId));
+				}
+			}
+		}
+
+		if ($wasEnabled) {
+			if ($this->service->enableExApp($exApp)) {
+				$this->logger->info(sprintf('ExApp %s re-enabled after failed update.', $appId));
+				if ($outputConsole) {
+					$output->writeln(sprintf('ExApp %s re-enabled after failed update.', $appId));
+				}
+			} else {
+				$this->logger->error(sprintf('Failed to re-enable ExApp %s after failed update. The ExApp stays disabled.', $appId));
+				if ($outputConsole) {
+					$output->writeln(sprintf('Failed to re-enable ExApp %s after failed update. The ExApp stays disabled.', $appId));
+				}
+				// enableExApp() marks the ExApp enabled before verifying the container, revert it on failure
+				$exApp->setEnabled(0);
+				if (!$this->exAppService->updateExApp($exApp, ['enabled'])) {
+					$this->logger->error(sprintf('Failed to restore disabled state for ExApp %s during rollback.', $appId));
+				}
+			}
+		}
+
+		$exApp->setStatus($oldStatus);
+		$this->exAppService->setStatusError($exApp, $error);
 	}
 
 }
