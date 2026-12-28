@@ -460,7 +460,6 @@ class ExAppsPageController extends Controller {
 		if ($daemonConfig !== null && DockerActions::isDockerSocketProxy($daemonConfig)) {
 			return new JSONResponse(['data' => ['message' => $this->l10n->t('Docker Socket Proxy daemons are no longer supported. To move the ExApp, uninstall it keeping its data and install it on a HaRP daemon on the same Docker host, as described in %s', [DockerActions::DOCKER_SOCKET_PROXY_MIGRATION_URL])]], Http::STATUS_INTERNAL_SERVER_ERROR);
 		}
-		$exAppOldVersion = $exApp->getVersion();
 		$commandParts = [
 			'app_api:app:update',
 			'--silent',
@@ -471,18 +470,6 @@ class ExAppsPageController extends Controller {
 			return new JSONResponse(['data' => ['message' => $this->l10n->t('Error starting update of ExApp')]], Http::STATUS_INTERNAL_SERVER_ERROR);
 		}
 
-		$elapsedTime = 0;
-		while ($elapsedTime < 5000000) {
-			$exApp = $this->exAppService->getExApp($appId);
-			if ($exApp && ($exApp->getStatus()['type'] == 'update' || $exApp->getVersion() !== $exAppOldVersion)) {
-				break;
-			}
-			usleep(150000); // 0.15
-			$elapsedTime += 150000;
-		}
-		if ($elapsedTime >= 5000000) {
-			return new JSONResponse(['data' => ['message' => $this->l10n->t('Could not perform update of ExApp')]], Http::STATUS_INTERNAL_SERVER_ERROR);
-		}
 		return new JSONResponse();
 	}
 

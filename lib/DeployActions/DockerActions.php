@@ -27,6 +27,7 @@ use OCP\IConfig;
 use OCP\IURLGenerator;
 use OCP\Security\ICrypto;
 use Psr\Log\LoggerInterface;
+use RuntimeException;
 
 class DockerActions implements IDeployActions {
 	public const DOCKER_API_VERSION = 'v1.44';
@@ -65,7 +66,10 @@ class DockerActions implements IDeployActions {
 		return $daemonConfig->getAcceptsDeployId() === self::DEPLOY_ID && !HarpService::isHarp($daemonConfig->getDeployConfig() ?? []);
 	}
 
-	public function deployExApp(ExApp $exApp, DaemonConfig $daemonConfig, array $params = []): string {
+	/**
+	 * @param string|null $imageId Image already pulled by the caller, skips pulling when set
+	 */
+	public function deployExApp(ExApp $exApp, DaemonConfig $daemonConfig, array $params = [], ?string $imageId = null): string {
 		if (!isset($params['image_params'])) {
 			return 'Missing image_params.';
 		}
@@ -76,11 +80,14 @@ class DockerActions implements IDeployActions {
 		$dockerUrl = $this->buildDockerUrl($daemonConfig);
 		$this->initGuzzleClient($daemonConfig);
 
-		$this->exAppService->setAppDeployProgress($exApp, 0);
-		$imageId = '';
-		$error = $this->pullImage($dockerUrl, $params['image_params'], $exApp, 0, 94, $daemonConfig, $imageId);
-		if ($error) {
-			return $error;
+		if ($imageId === null) {
+			$this->exAppService->setAppDeployProgress($exApp, 0);
+			$pulledImageId = '';
+			$error = $this->pullImage($dockerUrl, $params['image_params'], $exApp, 0, 94, $daemonConfig, $pulledImageId);
+			if ($error) {
+				return $error;
+			}
+			$imageId = $pulledImageId;
 		}
 
 		$this->exAppService->setAppDeployProgress($exApp, 95);
@@ -265,9 +272,9 @@ class DockerActions implements IDeployActions {
 		$imageId = $this->buildExtendedImageName($params, $daemonConfig);
 
 		if ($imageId) {
+			$statusCode = 0;
 			try {
 				if ($shouldPull) {
-					$statusCode = 0;
 					$r = $this->pullImageInternal($dockerUrl, $exApp, $startPercent, $maxPercent, $imageId, $statusCode);
 					if ($r === '') {
 						$this->logger->info(sprintf('Successfully pulled "extended" image: %s', $imageId));
@@ -275,20 +282,24 @@ class DockerActions implements IDeployActions {
 					}
 					if ($statusCode === 404) {
 						$this->logger->info(sprintf('No "extended" image (%s), trying the base image', $imageId));
-					} else {
+					} elseif ($statusCode !== 200) {
 						$this->logger->warning(sprintf('%s, trying the base image', $r));
 					}
 				} elseif ($this->imageExists($dockerUrl, $imageId)) {
 					$this->logger->info('Daemon registry mapping set to "local", skipping image pull');
-					$this->exAppService->setAppDeployProgress($exApp, $maxPercent);
 					return '';
 				} else {
 					$this->logger->info(sprintf('Image(%s) not found, but daemon registry mapping set to "local", trying base image', $imageId));
 				}
-			} catch (GuzzleException $e) {
-				$this->logger->warning(
-					sprintf('Failed to pull image %s via "%s": %s, trying the base image', $imageId, $dockerUrl, $e->getMessage())
-				);
+			} catch (GuzzleException|RuntimeException $e) {
+				$r = sprintf('Failed to pull image %s via "%s": %s', $imageId, $dockerUrl, $e->getMessage());
+				if ($statusCode !== 200) {
+					$this->logger->warning(sprintf('%s, trying the base image', $r));
+				}
+			}
+			if ($statusCode === 200) {
+				// The image exists but its download broke, and the base image can lack the support for the compute device
+				return $r;
 			}
 		}
 
@@ -302,13 +313,11 @@ class DockerActions implements IDeployActions {
 				}
 			} elseif ($this->imageExists($dockerUrl, $imageId)) {
 				$this->logger->info('Daemon registry mapping set to "local", skipping image pull');
-				$this->exAppService->setAppDeployProgress($exApp, $maxPercent);
 				return '';
 			} else {
-				$this->logger->warning(sprintf('Image(%s) not found, but daemon registry mapping set to "local", skipping image pull', $imageId));
-				return '';
+				return sprintf('Image %s not found, and it is not pulled as the daemon registry mapping is set to "local"', $imageId);
 			}
-		} catch (GuzzleException $e) {
+		} catch (GuzzleException|RuntimeException $e) {
 			$r = sprintf('Failed to pull image %s via "%s": %s', $imageId, $dockerUrl, $e->getMessage());
 		}
 		return $r;
@@ -351,6 +360,9 @@ class DockerActions implements IDeployActions {
 					if ($jsonLine) {
 						$error = $jsonLine->errorDetail->message ?? $jsonLine->error ?? '';
 						if ($error !== '') {
+							if (!$layers) {
+								$statusCode = 404;  // no image for this platform, older Docker versions find that out after their answer
+							}
 							return sprintf('Failed to pull image %s: %s', $imageId, $error);
 						}
 						if (isset($jsonLine->id) && isset($jsonLine->status)) {
@@ -392,7 +404,8 @@ class DockerActions implements IDeployActions {
 				}
 			}
 		}
-		return '';
+		// A lost connection ends the stream like a finished download
+		return $this->imageExists($dockerUrl, $imageId) ? '' : sprintf('Failed to pull image %s: the download was interrupted', $imageId);
 	}
 
 	public function inspectContainer(string $dockerUrl, string $containerId): array {

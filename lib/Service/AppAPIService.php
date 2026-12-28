@@ -839,7 +839,8 @@ class AppAPIService {
 			throw new \InvalidArgumentException('Invalid ExApp init status progress value');
 		}
 		$status = $exApp->getStatus();
-		if ($progress !== 0 && isset($status['init']) && $status['init'] === 100) {
+		// While an update deploys only the old container reports, AppAPI starts the initialization of the new one later
+		if (($progress !== 0 || ($status['action'] ?? '') === 'deploy') && isset($status['init']) && $status['init'] === 100) {
 			return;
 		}
 		if ($error !== '') {

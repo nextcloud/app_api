@@ -25,6 +25,7 @@ use OCA\AppAPI\Service\UI\ScriptsService;
 use OCA\AppAPI\Service\UI\SettingsService;
 use OCA\AppAPI\Service\UI\StylesService;
 use OCA\AppAPI\Service\UI\TopMenuService;
+use OCP\IAppConfig;
 use OCP\ICacheFactory;
 use OCP\IConfig;
 use OCP\IUserManager;
@@ -67,6 +68,7 @@ class ExAppServiceGetAppInfoTest extends TestCase {
 			$this->createMock(ExAppDeployOptionsService::class),
 			$this->createMock(ExAppSetupCheckService::class),
 			$this->createMock(IConfig::class),
+			$this->createMock(IAppConfig::class),
 			$this->createMock(AuditLogger::class),
 		);
 	}
