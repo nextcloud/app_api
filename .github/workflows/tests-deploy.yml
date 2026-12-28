@@ -160,7 +160,7 @@ jobs:
 
       - name: Upload Container info
         if: always()
-        uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a  # v7.0.1
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9  # v7.0.2
         with:
           name: nc_host_app_docker_redis_container.json
           path: container.json
@@ -168,7 +168,7 @@ jobs:
 
       - name: Upload Container logs
         if: always()
-        uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a  # v7.0.1
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9  # v7.0.2
         with:
           name: nc_host_app_docker_redis_container.log
           path: container.log
@@ -176,7 +176,7 @@ jobs:
 
       - name: Upload NC logs
         if: always()
-        uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a  # v7.0.1
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9  # v7.0.2
         with:
           name: nc_host_app_docker_redis_nextcloud.log
           path: data/nextcloud.log
@@ -184,7 +184,7 @@ jobs:
 
       - name: Upload HaRP logs
         if: always()
-        uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a  # v7.0.1
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9  # v7.0.2
         with:
           name: nc_host_app_docker_redis_harp.log
           path: harp_container.log
@@ -355,7 +355,7 @@ jobs:
 
       - name: Upload Container info
         if: always()
-        uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a  # v7.0.1
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9  # v7.0.2
         with:
           name: nc_host_app_docker_redis_deploy_options_container.json
           path: container.json
@@ -363,7 +363,7 @@ jobs:
 
       - name: Upload Container logs
         if: always()
-        uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a  # v7.0.1
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9  # v7.0.2
         with:
           name: nc_host_app_docker_redis_deploy_options_container.log
           path: container.log
@@ -371,7 +371,7 @@ jobs:
 
       - name: Upload NC logs
         if: always()
-        uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a  # v7.0.1
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9  # v7.0.2
         with:
           name: nc_host_app_docker_redis_deploy_options_nextcloud.log
           path: data/nextcloud.log
@@ -379,7 +379,7 @@ jobs:
 
       - name: Upload HaRP logs
         if: always()
-        uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a  # v7.0.1
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9  # v7.0.2
         with:
           name: nc_host_app_docker_redis_deploy_options_harp.log
           path: harp_container.log
@@ -1068,7 +1068,7 @@ jobs:
 
       - name: Upload Container info
         if: always()
-        uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a  # v7.0.1
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9  # v7.0.2
         with:
           name: nc_update_preserves_deploy_options_container.json
           path: container.json
@@ -1076,7 +1076,7 @@ jobs:
 
       - name: Upload Container logs
         if: always()
-        uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a  # v7.0.1
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9  # v7.0.2
         with:
           name: nc_update_preserves_deploy_options_container.log
           path: container.log
@@ -1084,7 +1084,7 @@ jobs:
 
       - name: Upload NC logs
         if: always()
-        uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a  # v7.0.1
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9  # v7.0.2
         with:
           name: nc_update_preserves_deploy_options_nextcloud.log
           path: data/nextcloud.log
@@ -1092,7 +1092,7 @@ jobs:
 
       - name: Upload HaRP logs
         if: always()
-        uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a  # v7.0.1
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9  # v7.0.2
         with:
           name: nc_update_preserves_deploy_options_harp.log
           path: harp_container.log
