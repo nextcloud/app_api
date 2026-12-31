@@ -102,7 +102,7 @@ jobs:
 
       - name: Wait for k3s and create namespace
         run: |
-          kubectl wait --for=condition=Ready node --all --timeout=120s
+          timeout 120 sh -c 'until kubectl wait --for=condition=Ready node --all --timeout=10s; do sleep 1; done'
           kubectl create namespace nextcloud-exapps
           NODE_IP=$(kubectl get node -o jsonpath='{.items[0].status.addresses[?(@.type=="InternalIP")].address}')
           echo "NODE_IP=${NODE_IP}" >> $GITHUB_ENV
