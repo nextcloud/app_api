@@ -32,7 +32,6 @@
 				<referencedClass name="Sabre\DAV\Auth\Plugin" />
 				<referencedClass name="Sabre\DAV\ServerPlugin" />
 				<referencedClass name="Sabre\DAV\Auth\Backend\BackendInterface" />
-				<referencedClass name="OCA\DAV\Events\SabrePluginAuthInitEvent" />
 				<referencedClass name="GuzzleHttp\Client" />
 				<referencedClass name="GuzzleHttp\Exception\GuzzleException" />
 				<referencedClass name="OC\Core\Command\Base" />
@@ -51,7 +50,6 @@
 				<referencedClass name="Sabre\DAV\Auth\Plugin" />
 				<referencedClass name="Sabre\DAV\ServerPlugin" />
 				<referencedClass name="Sabre\DAV\Auth\Backend\BackendInterface" />
-				<referencedClass name="OCA\DAV\Events\SabrePluginAuthInitEvent" />
 				<referencedClass name="GuzzleHttp\Client" />
 				<referencedClass name="GuzzleHttp\Exception\GuzzleException" />
 			</errorLevel>
@@ -59,6 +57,7 @@
 	</issueHandlers>
 	<stubs>
 		<file name="tests/stubs/oca_dav_events_sabrepluginaddevent.php"/>
+		<file name="tests/stubs/oca_dav_events_sabrepluginauthinitevent.php"/>
 		<file name="tests/stubs/oca_talk_events.php"/>
 	</stubs>
 </psalm>

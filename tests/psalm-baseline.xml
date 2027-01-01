@@ -3,14 +3,7 @@
   - SPDX-FileCopyrightText: 2023 Nextcloud GmbH and Nextcloud contributors
   - SPDX-License-Identifier: AGPL-3.0-or-later
 -->
-<files psalm-version="6.7.1@a2f190972555ea01b0cfcc1913924d6c5fc1a64e">
-  <file src="lib/AppInfo/Application.php">
-    <InvalidArgument>
-      <code><![CDATA[LoadFilesPluginListener::class]]></code>
-      <code><![CDATA[LoadMenuEntriesListener::class]]></code>
-      <code><![CDATA[SabrePluginAuthInitListener::class]]></code>
-    </InvalidArgument>
-  </file>
+<files psalm-version="7.41.0@35fbd67ccfa9dcc634493673b0c24a5d684c57fe">
   <file src="lib/Controller/ExAppProxyController.php">
     <UndefinedClass>
       <code><![CDATA[$options['headers']]]></code>
@@ -75,15 +68,9 @@
     </MissingTemplateParam>
   </file>
   <file src="lib/Listener/LoadFilesPluginListener.php">
-    <ImplementedParamTypeMismatch>
-      <code><![CDATA[$event]]></code>
-    </ImplementedParamTypeMismatch>
     <InvalidDocblock>
       <code><![CDATA[class LoadFilesPluginListener implements IEventListener {]]></code>
     </InvalidDocblock>
-    <InvalidTemplateParam>
-      <code><![CDATA[IEventListener]]></code>
-    </InvalidTemplateParam>
     <MissingTemplateParam>
       <code><![CDATA[IEventListener]]></code>
     </MissingTemplateParam>
@@ -92,9 +79,6 @@
     </UndefinedClass>
   </file>
   <file src="lib/Listener/LoadMenuEntriesListener.php">
-    <ImplementedParamTypeMismatch>
-      <code><![CDATA[$event]]></code>
-    </ImplementedParamTypeMismatch>
     <InvalidArgument>
       <code><![CDATA[static function () use ($menuEntry) {
 				$appId = $menuEntry->getAppid();
@@ -120,23 +104,14 @@
     <InvalidDocblock>
       <code><![CDATA[readonly class LoadMenuEntriesListener implements IEventListener {]]></code>
     </InvalidDocblock>
-    <InvalidTemplateParam>
-      <code><![CDATA[IEventListener]]></code>
-    </InvalidTemplateParam>
     <MissingTemplateParam>
       <code><![CDATA[IEventListener]]></code>
     </MissingTemplateParam>
   </file>
   <file src="lib/Listener/SabrePluginAuthInitListener.php">
-    <ImplementedParamTypeMismatch>
-      <code><![CDATA[$event]]></code>
-    </ImplementedParamTypeMismatch>
     <InvalidDocblock>
       <code><![CDATA[class SabrePluginAuthInitListener implements IEventListener {]]></code>
     </InvalidDocblock>
-    <InvalidTemplateParam>
-      <code><![CDATA[IEventListener]]></code>
-    </InvalidTemplateParam>
     <MissingTemplateParam>
       <code><![CDATA[IEventListener]]></code>
     </MissingTemplateParam>
