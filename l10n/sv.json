@@ -46,7 +46,7 @@
     "Deploy daemons. A deploy daemon (DaemonConfig) is an ExApps orchestration daemon." : "Driftsättningsdemoner. En driftsättningsdemon (DaemonConfig) är en orkestreringsdemon för ExApps.",
     "Default deploy daemon is not accessible. Please check its configuration" : "Standarddemonen för driftsättning går inte att nå. Kontrollera dess konfiguration",
     "ExApp init timeout (minutes)" : "Tidsgräns för initiering av ExApp (minuter)",
-    "ExApp initialization process timeout after which AppAPI will mark it as failed" : "Tidsgräns för initiering av ExApp. När den överskrids markerar AppAPI initieringen som misslyckad.",
+    "ExApp initialization process timeout after which AppAPI will mark it as failed" : "Tidsgräns för ExAppens initieringsprocess, efter vilken AppAPI markerar den som misslyckad",
     "ExApp init timeout" : "Tidsgräns för initiering av ExApp",
     "ExApp container restart policy" : "Omstartspolicy för ExApp-containern",
     "Choose the container restart policy, e.g. 'always' to ensure ExApps will be running after a daemon server reboot" : "Välj containerns omstartspolicy, till exempel ”always”, för att ExApps ska köras efter att demontjänstens server har startats om",
