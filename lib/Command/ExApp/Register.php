@@ -79,7 +79,7 @@ class Register extends Command {
 		}
 
 		$deployOptions = [];
-		$envs = $input->getOption('env') ?? [];
+		$envs = $input->getOption('env');
 		// Parse array of deploy options strings (ENV_NAME=ENV_VALUE) to array key => value
 		$envs = array_reduce($envs, function ($carry, $item) {
 			$parts = explode('=', $item, 2);
@@ -90,7 +90,7 @@ class Register extends Command {
 		}, []);
 		$deployOptions['environment_variables'] = $envs;
 
-		$mounts = $input->getOption('mount') ?? [];
+		$mounts = $input->getOption('mount');
 		// Parse array of mount options strings (HOST_PATH:CONTAINER_PATH:ro|rw)
 		// to array of arrays ['source' => HOST_PATH, 'target' => CONTAINER_PATH, 'mode' => ro|rw]
 		$mounts = array_reduce($mounts, function ($carry, $item) {

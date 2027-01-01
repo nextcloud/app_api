@@ -45,7 +45,7 @@ class GetConfig extends Command {
 		}
 
 		$configKey = $input->getArgument('configkey');
-		if ($configKey === null || $configKey === '') {
+		if ($configKey === '') {
 			$output->writeln('Config key is required.');
 			return 1;
 		}
@@ -54,7 +54,7 @@ class GetConfig extends Command {
 		$defaultValue = $input->getOption('default-value');
 		if ($exAppConfig === null) {
 			if (isset($defaultValue)) {
-				$output->writeln((string)$defaultValue);
+				$output->writeln($defaultValue);
 				return 0;
 			}
 			$output->writeln(sprintf('ExApp %s config %s not found', $appId, $configKey));

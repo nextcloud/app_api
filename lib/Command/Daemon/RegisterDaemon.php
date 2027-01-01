@@ -182,18 +182,18 @@ class RegisterDaemon extends Command {
 			$deployConfig['harp'] = [
 				'frp_address' => $input->getOption('harp_frp_address') ?? '',
 				'docker_socket_port' => $input->getOption('harp_docker_socket_port'),
-				'exapp_direct' => $isK8s ? true : (bool)$input->getOption('harp_exapp_direct'),
+				'exapp_direct' => $isK8s ? true : $input->getOption('harp_exapp_direct'),
 			];
 		}
 		if ($isK8s) {
 			$k8sNodePort = $input->getOption('k8s_node_port');
 			$deployConfig['kubernetes'] = [
-				'expose_type' => $input->getOption('k8s_expose_type') ?? 'clusterip',
+				'expose_type' => $input->getOption('k8s_expose_type'),
 				'node_port' => $k8sNodePort !== null ? (int)$k8sNodePort : null,
 				'upstream_host' => $input->getOption('k8s_upstream_host'),
 				'external_traffic_policy' => $input->getOption('k8s_external_traffic_policy'),
 				'load_balancer_ip' => $input->getOption('k8s_load_balancer_ip'),
-				'node_address_type' => $input->getOption('k8s_node_address_type') ?? 'InternalIP',
+				'node_address_type' => $input->getOption('k8s_node_address_type'),
 			];
 		}
 

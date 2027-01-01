@@ -152,11 +152,7 @@ class TalkBotController extends OCSController {
 					params: $this->request->getParams(),
 					request: $this->request
 				);
-				$return_response = new DataResponse();
-				if (is_array($response)) {
-					$return_response->setStatus(500);
-				}
-				return $return_response;
+				return new DataResponse([], is_array($response) ? Http::STATUS_INTERNAL_SERVER_ERROR : Http::STATUS_OK);
 			}
 		}
 		$this->throttler->registerAttempt(
