@@ -16,25 +16,28 @@ use OCP\AppFramework\Http\Response;
 use OCP\AppFramework\Middleware;
 use OCP\INavigationManager;
 use OCP\IRequest;
+use OCP\IURLGenerator;
 
 class ExAppUiMiddleware extends Middleware {
 
 	public function __construct(
 		protected IRequest $request,
 		private readonly INavigationManager $navigationManager,
+		private readonly IURLGenerator $urlGenerator,
 	) {
 	}
 
 	public function beforeOutput(Controller $controller, string $methodName, string $output) {
 		if (($controller instanceof TopMenuController) && ($controller->postprocess)) {
+			$webroot = $this->urlGenerator->getWebroot();
 			$output = preg_replace(
 				'/(href=")(\/.*?)(\/app_api\/css\/)(proxy\/.*css.*")/',
-				'$1/index.php/apps/app_api/$4',
+				'$1' . $webroot . '/index.php/apps/app_api/$4',
 				$output);
 			foreach ($controller->jsProxyMap as $key => $value) {
 				$output = preg_replace(
 					'/(src=")(\/.*?)(\/app_api\/js\/)(proxy_js\/' . (string)$key . '.js)(.*")/',
-					'$1/index.php/apps/app_api/proxy/' . $value . '.js$5',
+					'$1' . $webroot . '/index.php/apps/app_api/proxy/' . $value . '.js$5',
 					$output,
 					limit: 1);
 			}
